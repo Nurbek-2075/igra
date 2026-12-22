@@ -1,0 +1,107 @@
+import * as THREE from 'three';
+import {
+  createCrownGeometry,
+  createCrownMaterial,
+  createRockGeometry,
+  createSpruceGeometry,
+  createSpruceMaterial,
+  createTrunkGeometry,
+} from '../models/trees';
+import { CAMP, edgeDistance, heightAt, KHAN_HILL, riverDistance, slopeAt } from './height';
+import { noise2, seededRandom } from './noise';
+
+interface Spot {
+  x: number;
+  y: number;
+  z: number;
+  scale: number;
+  tint: THREE.Color;
+}
+
+/** Ближе к центру ничего нет: там воюют отряды. */
+export const BATTLE_CLEAR = 148;
+const UP = new THREE.Vector3(0, 1, 0);
+
+export function createFlora(): THREE.Group {
+  const group = new THREE.Group();
+  group.name = 'flora';
+  const random = seededRandom(1465);
+  const nearCamp = (x: number, z: number) =>
+    Math.hypot(x - CAMP.x, z - CAMP.z) < CAMP.radius + 12 || Math.hypot(x - KHAN_HILL.x, z - KHAN_HILL.z) < KHAN_HILL.radius + 4;
+
+  const add = (geometry: THREE.BufferGeometry, material: THREE.Material, spots: Spot[], shadows: boolean, tilt = 0) => {
+    if (spots.length === 0) return;
+    const mesh = new THREE.InstancedMesh(geometry, material, spots.length);
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const lean = new THREE.Quaternion();
+    spots.forEach((s, i) => {
+      q.setFromAxisAngle(UP, random() * Math.PI * 2);
+      lean.setFromEuler(new THREE.Euler((random() - 0.5) * tilt, 0, (random() - 0.5) * tilt));
+      m.compose(new THREE.Vector3(s.x, s.y, s.z), lean.multiply(q), new THREE.Vector3(s.scale, s.scale * (0.9 + random() * 0.25), s.scale));
+      mesh.setMatrixAt(i, m);
+      mesh.setColorAt(i, s.tint);
+    });
+    mesh.castShadow = shadows;
+    mesh.receiveShadow = shadows;
+    mesh.computeBoundingSphere();
+    group.add(mesh);
+  };
+
+  // Тянь-шаньские ели на склонах вокруг поля.
+  const near: Spot[] = [];
+  const far: Spot[] = [];
+  for (let i = 0; i < 40000 && near.length + far.length < 2500; i++) {
+    const x = (random() - 0.5) * 860;
+    const z = (random() - 0.5) * 860;
+    const e = edgeDistance(x, z);
+    if (e < 172 || e > 400 || nearCamp(x, z)) continue;
+    const grove = noise2(x * 0.017, z * 0.017, 60);
+    if (grove < (e < 225 ? 0.42 : 0.12)) continue;
+    const y = heightAt(x, z);
+    if (y > 60 + grove * 20 || slopeAt(x, z) > 0.95 || riverDistance(x, z) < 15) continue;
+    const l = 0.8 + random() * 0.45;
+    (e < 235 ? near : far).push({ x, y: y - 0.25, z, scale: 7 + random() * 7.5, tint: new THREE.Color(l * 0.95, l, l * 0.92) });
+  }
+  const spruce = createSpruceMaterial();
+  add(createSpruceGeometry(7, 8), spruce, near, true, 0.06);
+  add(createSpruceGeometry(4, 5), spruce, far, false, 0.06);
+
+  // Ивы и тополя по берегу.
+  const round: Spot[] = [];
+  const tall: Spot[] = [];
+  for (let i = 0; i < 6000 && round.length + tall.length < 95; i++) {
+    const z = (random() - 0.5) * 420;
+    const side = random() < 0.4 ? -1 : 1;
+    const d = 13.5 + random() * 15;
+    const x = 191 + side * d;
+    if (riverDistance(x, z) < 12.5 || Math.abs(z) < 22 || noise2(x * 0.03, z * 0.03, 71) < 0.02) continue;
+    const tint = new THREE.Color().lerpColors(new THREE.Color(0xc4d68e), new THREE.Color(0xf0c86a), random() ** 2);
+    const isTall = random() < 0.4;
+    (isTall ? tall : round).push({ x, y: heightAt(x, z) - 0.1, z, scale: isTall ? 10 + random() * 5 : 6 + random() * 4.5, tint });
+  }
+  const white = new THREE.Color(0xffffff);
+  const crown = createCrownMaterial();
+  add(createTrunkGeometry(), new THREE.MeshStandardMaterial({ color: 0x857a68, roughness: 1 }), [...round, ...tall].map((s) => ({ ...s, tint: white })), true);
+  add(createCrownGeometry(100, 1), crown, round, true);
+  add(createCrownGeometry(90, 1.7), crown, tall, true);
+
+  // Камни только по краям поля.
+  const rockMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
+  for (const seed of [3, 14, 27]) {
+    const rocks: Spot[] = [];
+    for (let i = 0; i < 9000 && rocks.length < 110; i++) {
+      const x = (random() - 0.5) * 480;
+      const z = (random() - 0.5) * 480;
+      const e = edgeDistance(x, z);
+      const d = riverDistance(x, z);
+      const bank = d > 9 && d < 13.5;
+      if (e < BATTLE_CLEAR || nearCamp(x, z) || (!bank && noise2(x * 0.025, z * 0.025, 80 + seed) < 0.25) || (bank && random() > 0.4)) continue;
+      const big = bank ? 0.25 + random() * 0.6 : 0.35 + random() ** 3 * 2.8;
+      const l = 0.8 + random() * 0.35;
+      rocks.push({ x, y: heightAt(x, z) - big * 0.12, z, scale: big, tint: new THREE.Color(l, l * 0.98, l * 0.94) });
+    }
+    add(createRockGeometry(seed), rockMaterial, rocks, true, 0.5);
+  }
+  return group;
+}

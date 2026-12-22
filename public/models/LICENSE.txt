@@ -1,0 +1,11 @@
+Модели, текстуры и анимации воинов и коней: archer.glb, batyr.glb, spear.glb, khan.glb, people.glb, horse.glb
+
+3D-модели, текстуры и анимации: Wildfire Games (0 A.D.), http://www.wildfiregames.com/
+Модели кочевников: The Council of Modders, Fallen Empire Studio, Scion Development (Terra Magna).
+Лицензия: Creative Commons Attribution-ShareAlike 3.0, http://creativecommons.org/licenses/by-sa/3.0/
+
+Модели изменены командой «1465 — Қазақ хандығы»: собраны из частей, перекрашены и переведены в GLB,
+добавлены чепраки, щиты и упрощённые версии для дальнего плана.
+Изменённые модели доступны под той же лицензией.
+
+Юрты, повозки, знамёна, деревья, степь и горы сделаны командой кодом, без чужих моделей.
