@@ -9,6 +9,10 @@ import { FELT } from './ornament';
 interface Khan extends Figure {
   banner: THREE.Group;
   speed: number;
+  /** Номер отряда, который хан ведёт сейчас. */
+  leads: number | null;
+  /** Скачет к новому отряду. */
+  riding: boolean;
 }
 
 /** Керей и Жанибек: едут впереди двух первых отрядов. Погибнуть не могут. */
@@ -28,7 +32,7 @@ export class Khans {
     ].map(({ tint, ground, motif }, i) => {
       const banner = createKhanBanner(ground, motif);
       this.group.add(banner);
-      return { x: 0, y: 0, z: 0, yaw: 0, scale: 1.15, clip: 'idle', time: i * 0.4, from: 0, blend: 0, tint: new THREE.Color(tint), shade: 1.12, banner, speed: 0 };
+      return { x: 0, y: 0, z: 0, yaw: 0, scale: 1.15, clip: 'idle', time: i * 0.4, from: 0, blend: 0, tint: new THREE.Color(tint), shade: 1.12, banner, speed: 0, leads: null, riding: false };
     });
   }
 
@@ -36,10 +40,23 @@ export class Khans {
     this.crowd.begin();
     const own = army.positions().filter((p) => p.state.side === 'khanate');
     this.khans.forEach((k, i) => {
-      const squad = own[i] ?? (own.length === 1 && i === 1 ? own[0] : undefined);
+      // Хан держится своего отряда. Отряд погиб — скачет к ближайшему, где нет второго хана.
+      let squad = own.find((p) => p.state.id === k.leads);
+      let ride = false;
+      if (!squad && own.length) {
+        const other = this.khans[1 - i].leads;
+        const free = own.filter((p) => p.state.id !== other);
+        const list = free.length ? free : own;
+        const far = (p: (typeof own)[number]) => (k.leads === null ? 0 : Math.hypot(p.x - k.x, p.z - k.z));
+        squad = list.reduce((a, b) => (far(b) < far(a) ? b : a));
+        ride = k.leads !== null;
+        k.leads = squad.state.id;
+      }
+      if (!squad) k.leads = null;
       const shown = this.onHill || squad !== undefined;
       k.banner.visible = shown;
       if (!shown) return;
+      const shared = squad !== undefined && this.khans[1 - i].leads === k.leads && i === 1;
 
       let gx: number;
       let gz: number;
@@ -51,7 +68,7 @@ export class Khans {
       } else {
         // Чуть в стороне и сзади строя: хан ведёт отряд, но не закрывает его.
         const s = squad!;
-        const side = own[i] ? 6.8 : -6.8;
+        const side = shared ? -6.8 : 6.8;
         face = s.state.facing;
         gx = s.x + Math.cos(face) * side - Math.sin(face) * 1.5;
         gz = s.z - Math.sin(face) * side - Math.cos(face) * 1.5;
@@ -59,7 +76,10 @@ export class Khans {
       const dx = gx - k.x;
       const dz = gz - k.z;
       const d = Math.hypot(dx, dz);
-      if (d > 45) {
+      // Далеко от своего отряда бывает только после повтора боя: тогда хан сразу на месте.
+      if (ride) k.riding = true;
+      if (d < 12) k.riding = false;
+      if (d > 45 && !k.riding) {
         k.x = gx;
         k.z = gz;
         k.yaw = face;

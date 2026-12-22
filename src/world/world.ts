@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Building, CameraView, CartState, GameEvent, SceneId, SquadState, WorldApi } from '../core/types';
+import type { Building, CameraView, CartState, GameEvent, Knowledge, SceneId, SquadState, WorldApi } from '../core/types';
 import { createBirds } from '../fx/ambient/birds';
 import { Fires, Particles } from '../fx/ambient/particles';
 import { createRain } from '../fx/ambient/rain';
@@ -68,6 +68,7 @@ export class World implements WorldApi {
   private act: 1 | 2 = 1;
   private readonly pending: Building[] = [];
   private sceneId: SceneId = '1.1';
+  private masters: readonly Knowledge[] = ['kui', 'shezhire', 'craft'];
   private shake = 0;
   /** Готово, когда модели загружены. До этого войско показано столбиками. */
   readonly ready: Promise<void>;
@@ -111,11 +112,19 @@ export class World implements WorldApi {
     this.resize();
     this.ready = this.loadModels();
 
-    const skip = () => this.endFlight();
-    canvas.addEventListener('pointerdown', skip);
+    // Пропуск пролёта ловим раньше всех: иначе пробел заодно поставит паузу, а клик отдаст приказ.
+    const skip = (e: Event) => {
+      if (!this.flight) return;
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      this.endFlight();
+    };
+    window.addEventListener('pointerdown', (e) => {
+      if (e.target === canvas) skip(e);
+    }, { capture: true });
     window.addEventListener('keydown', (e) => {
-      if (['Escape', 'Enter', 'Space'].includes(e.code)) skip();
-    });
+      if (['Escape', 'Enter', 'Space'].includes(e.code)) skip(e);
+    }, { capture: true });
   }
 
   setMood(act: 1 | 2): void {
@@ -185,7 +194,7 @@ export class World implements WorldApi {
     if (this.army) {
       this.army.sync(squads);
       this.carts!.sync(carts);
-      if (carts.length === 0) this.cartFires.clear();
+      if (!carts.some((c) => c.status === 'lost')) this.cartFires.clear();
     } else this.columns.sync(squads, carts);
   }
 
@@ -206,9 +215,25 @@ export class World implements WorldApi {
     });
   }
 
-  /** События игры. Удар конницы чувствуется: камера коротко вздрагивает. */
+  /** Место для круга под отрядом: совпадает с тем, где отряд виден. */
+  squadCentre(id: number): { x: number; z: number } | null {
+    return this.army?.centre(id) ?? null;
+  }
+
+  /** События игры. Удар конницы слегка трясёт камеру, новый бой убирает павших прошлого. */
   handleEvent(event: GameEvent): void {
     if (event.type === 'charge') this.shake = Math.min(1, this.shake + 0.6);
+    if (event.type === 'sceneStart') {
+      this.army?.clear();
+      this.cartFires.clear();
+      this.shake = 0;
+    }
+  }
+
+  /** Финал 2.5: какие мастера спасены. Место потерянного остаётся пустым. */
+  setMasters(saved: readonly Knowledge[]): void {
+    this.masters = saved;
+    this.camp?.setMasters(saved);
   }
 
   /** Идёт ли сейчас пролёт: в это время камерой управляет мир. */
@@ -229,7 +254,9 @@ export class World implements WorldApi {
   }
 
   update(dt: number): void {
-    this.quality.update(dt, this);
+    this.quality.update(performance.now(), this);
+    // После рывка войско должно догнать бой, поэтому ему отдаём почти всё прошедшее время.
+    const armyDt = Math.min(dt, 0.6);
     dt = Math.min(dt, 0.1);
     shared.uTime.value += dt;
     if (this.flight) {
@@ -244,7 +271,7 @@ export class World implements WorldApi {
       this.shake = Math.max(0, this.shake - dt * 1.8);
     }
     shared.uFocus.value.copy(this.focus);
-    if (this.army) this.updateModels(dt, this.army);
+    if (this.army) this.updateModels(armyDt, this.army);
     this.light.follow(this.focus, this.flight ? Math.max(40, this.camera.position.distanceTo(this.focus)) : this.view.distance);
     this.sky.mesh.position.copy(this.camera.position);
     this.renderer.render(this.scene, this.camera);
@@ -280,16 +307,19 @@ export class World implements WorldApi {
     try {
       const names: UnitName[] = ['archer', 'spear', 'batyr', 'khan', 'people', 'horse'];
       const units = Object.fromEntries(await Promise.all(names.map(async (n) => [n, await bakeUnit(n)]))) as Record<UnitName, BakedUnit>;
-      this.army = new Army(units);
-      this.khans = new Khans(units.khan);
-      this.khans.onHill = this.sceneId === '2.3';
-      this.carts = new Carts(units.horse, units.people);
-      this.carts.onLost = (x, y, z) => this.cartFires.light(x, y + 0.4, z, 1.7);
-      this.camp = new Camp(units, this.campSmoke, this.campFires);
-      this.camp.setScene(this.sceneId);
-      this.camp.setAct(this.act);
-      this.pending.forEach((b) => this.camp!.show(b));
-      this.scene.add(this.army.group, this.khans.group, this.carts.group, this.camp.group);
+      const army = new Army(units);
+      const khans = new Khans(units.khan);
+      const carts = new Carts(units.horse, units.people);
+      const camp = new Camp(units, this.campSmoke, this.campFires);
+      khans.onHill = this.sceneId === '2.3';
+      carts.onLost = (x, y, z) => this.cartFires.light(x, y + 0.4, z, 1.7);
+      camp.setScene(this.sceneId);
+      camp.setAct(this.act);
+      camp.setMasters(this.masters);
+      this.pending.splice(0).forEach((b) => camp.show(b));
+      // Включаем всё разом: если что-то не собралось, остаёмся на столбиках целиком.
+      Object.assign(this, { army, khans, carts, camp });
+      this.scene.add(army.group, khans.group, carts.group, camp.group);
       applyQuality(this, this.quality.level);
       this.columns.sync([], []);
       this.columns.group.visible = false;

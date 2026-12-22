@@ -125,8 +125,13 @@ export class Pennants {
   }
 }
 
-/** Знак повозки: домбра у күйші, свиток у ақсақала, молот у ұсты. */
-export function createKnowledgeSign(kind: Knowledge): THREE.Group {
+const signPole = new THREE.CylinderGeometry(0.035, 0.045, 3, 6).translate(0, 1.5, 0);
+const signCloth = new THREE.PlaneGeometry(1.5, 1.5, 12, 4).translate(0.77, 2.25, 0);
+const signMaterials = new Map<Knowledge, THREE.Material>();
+
+function signMaterial(kind: Knowledge): THREE.Material {
+  const ready = signMaterials.get(kind);
+  if (ready) return ready;
   const map = canvasTexture(256, 256, (ctx) => {
     ctx.fillStyle = { kui: '#1f3a63', shezhire: '#82261f', craft: '#4a2f20' }[kind];
     ctx.fillRect(0, 0, 256, 256);
@@ -163,9 +168,16 @@ export function createKnowledgeSign(kind: Knowledge): THREE.Group {
       ctx.fill();
     }
   });
+  const material = clothMaterial({ map }, 1.5, 'sign');
+  signMaterials.set(kind, material);
+  return material;
+}
+
+/** Знак повозки: домбра у күйші, свиток у ақсақала, молот у ұсты. */
+export function createKnowledgeSign(kind: Knowledge): THREE.Group {
   const group = new THREE.Group();
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 3, 6).translate(0, 1.5, 0), darkWood);
-  const cloth = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5, 12, 4).translate(0.77, 2.25, 0), clothMaterial({ map }, 1.5, 'sign'));
+  const pole = new THREE.Mesh(signPole, darkWood);
+  const cloth = new THREE.Mesh(signCloth, signMaterial(kind));
   pole.castShadow = cloth.castShadow = true;
   group.add(pole, cloth);
   return group;

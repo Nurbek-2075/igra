@@ -27,9 +27,11 @@ interface Troop {
   men: Soldier[];
   lastX: number;
   lastZ: number;
-  /** Где показан центр строя: в рукопашной чуть отодвинут от врага. */
+  /** Где показан центр строя и насколько он сдвинут, чтобы не слиться с соседним. */
   showX: number;
   showZ: number;
+  pushX: number;
+  pushZ: number;
   speed: number;
   seen: boolean;
 }
@@ -55,7 +57,8 @@ export class Army {
   private readonly random = seededRandom(7);
 
   constructor(units: Record<UnitName, BakedUnit>) {
-    this.crowds = { archer: new Crowd(units.archer, 220), spear: new Crowd(units.spear, 220), batyr: new Crowd(units.batyr, 220) };
+    // 15 отрядов по 20 могут оказаться одного вида, плюс павшие.
+    this.crowds = { archer: new Crowd(units.archer, 340), spear: new Crowd(units.spear, 340), batyr: new Crowd(units.batyr, 340) };
     for (const c of Object.values(this.crowds)) this.group.add(c.group);
   }
 
@@ -66,7 +69,7 @@ export class Army {
       let t = this.troops.get(s.id);
       const restarted = t && (s.alive > t.men.length || Math.hypot(s.x - t.lastX, s.z - t.lastZ) > 45 || t.state.kind !== s.kind || t.state.side !== s.side);
       if (!t || restarted) {
-        t = { state: s, men: Array.from({ length: s.alive }, (_, i) => this.recruit(s, i)), lastX: s.x, lastZ: s.z, showX: s.x, showZ: s.z, speed: 0, seen: true };
+        t = { state: s, men: Array.from({ length: s.alive }, (_, i) => this.recruit(s, i)), lastX: s.x, lastZ: s.z, showX: s.x, showZ: s.z, pushX: 0, pushZ: 0, speed: 0, seen: true };
         this.troops.set(s.id, t);
       }
       t.state = s;
@@ -89,6 +92,7 @@ export class Army {
 
   update(dt: number, camera: THREE.Vector3): void {
     for (const c of Object.values(this.crowds)) c.begin();
+    this.arrange(dt);
     for (const t of this.troops.values()) this.march(t, dt, camera);
     for (let i = this.fallen.length - 1; i >= 0; i--) {
       const { crowd, man } = this.fallen[i];
@@ -111,6 +115,12 @@ export class Army {
       const lead = t.men[0];
       return { state: t.state, x: t.showX, z: t.showZ, yaw: lead.yaw, moving: t.speed > 1 };
     });
+  }
+
+  /** Где отряд виден на экране: рядом с соседями он чуть сдвинут от расчётного места. */
+  centre(id: number): { x: number; z: number } | null {
+    const t = this.troops.get(id);
+    return t ? { x: t.showX, z: t.showZ } : null;
   }
 
   private recruit(s: SquadState, i: number): Soldier {
@@ -140,32 +150,62 @@ export class Army {
     this.fallen.push({ crowd, man });
   }
 
+  /**
+   * Где показать центр каждого строя. В бою отряды сходятся до 2–3 м, а строй занимает до 10 м,
+   * поэтому соседние строи раздвигаем только на картинке: расчёт боя от этого не меняется.
+   */
+  private arrange(dt: number): void {
+    // Бой приходит 30 раз в секунду, картинка чаще: сглаживаем и место, и скорость.
+    const k = 1 - Math.exp(-dt * 12);
+    const live = [...this.troops.values()].filter((t) => t.men.length > 0);
+    const at = live.map((t) => {
+      const dx = t.state.x - t.lastX;
+      const dz = t.state.z - t.lastZ;
+      t.speed += (Math.hypot(dx, dz) * 12 - t.speed) * k;
+      t.lastX += dx * k;
+      t.lastZ += dz * k;
+      return { x: t.lastX, z: t.lastZ };
+    });
+    const half = (t: Troop) => (t.state.kind === 'spear' ? 3.3 : 4.8);
+    for (let pass = 0; pass < 4; pass++) {
+      for (let i = 0; i < live.length; i++) {
+        for (let j = i + 1; j < live.length; j++) {
+          const a = live[i];
+          const b = live[j];
+          // Враги раздвигаются только в рукопашной между собой, а не когда проходят мимо.
+          const duel = (a.state.mode === 'fight' && a.state.targetId === b.state.id) || (b.state.mode === 'fight' && b.state.targetId === a.state.id);
+          if (a.state.side !== b.state.side && !duel) continue;
+          const dx = at[j].x - at[i].x;
+          const dz = at[j].z - at[i].z;
+          const d = Math.hypot(dx, dz);
+          const push = (half(a) + half(b) - d) / 2;
+          if (push <= 0) continue;
+          // Стоят в одной точке: расходятся в стороны, каждая пара в свою.
+          const angle = a.state.id * 2.4 + b.state.id;
+          const nx = d > 0.1 ? dx / d : Math.sin(angle);
+          const nz = d > 0.1 ? dz / d : Math.cos(angle);
+          at[i].x -= nx * push;
+          at[i].z -= nz * push;
+          at[j].x += nx * push;
+          at[j].z += nz * push;
+        }
+      }
+    }
+    const ease = 1 - Math.exp(-dt * 5);
+    live.forEach((t, i) => {
+      // Сдвиг меняется плавно, а само движение отряда идёт без задержки.
+      t.pushX += (at[i].x - t.lastX - t.pushX) * ease;
+      t.pushZ += (at[i].z - t.lastZ - t.pushZ) * ease;
+      t.showX = t.lastX + t.pushX;
+      t.showZ = t.lastZ + t.pushZ;
+    });
+  }
+
   private march(t: Troop, dt: number, camera: THREE.Vector3): void {
     const s = t.state;
     const crowd = this.crowds[s.kind];
-    const moved = Math.hypot(s.x - t.lastX, s.z - t.lastZ);
-    // Бой приходит 30 раз в секунду, картинка чаще: сглаживаем и место, и скорость.
-    const k = 1 - Math.exp(-dt * 12);
-    t.speed += (moved * 12 - t.speed) * k;
-    t.lastX += (s.x - t.lastX) * k;
-    t.lastZ += (s.z - t.lastZ) * k;
 
     const enemy = s.targetId === null ? undefined : this.troops.get(s.targetId);
-    // В бою центры отрядов сходятся до 3 м. Показываем строи раздвинутыми, чтобы они не слились.
-    let cx = t.lastX;
-    let cz = t.lastZ;
-    if (s.mode === 'fight' && s.kind !== 'archer' && enemy) {
-      const dx = t.lastX - enemy.lastX;
-      const dz = t.lastZ - enemy.lastZ;
-      const d = Math.hypot(dx, dz);
-      const push = Math.max(0, (9 - d) / 2);
-      const back = s.facing + Math.PI;
-      cx += (d > 0.2 ? dx / d : Math.sin(back)) * push;
-      cz += (d > 0.2 ? dz / d : Math.cos(back)) * push;
-    }
-    const ck = 1 - Math.exp(-dt * 14);
-    t.showX += (cx - t.showX) * ck;
-    t.showZ += (cz - t.showZ) * ck;
     const melee = s.mode === 'fight' && s.kind !== 'archer' && enemy && Math.hypot(enemy.lastX - t.lastX, enemy.lastZ - t.lastZ) < 14;
     const sin = Math.sin(s.facing);
     const cos = Math.cos(s.facing);
