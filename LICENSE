@@ -1,0 +1,66 @@
+Copyright (c) 2026 Команда «1465 — Қазақ хандығы»: Nurbek-2075, gitaliuer, Omirgali.
+Барлық құқықтар қорғалған. Все права защищены. All rights reserved.
+
+────────────────────────────────────────────────────────────────────
+
+РУССКИЙ
+
+Игра «1465 — Қазақ хандығы» (в том числе исходный код, сценарий, тексты на
+казахском и русском языках, музыка и звуки, интерфейс, иллюстрации, видео,
+модели и графика, созданные командой) является объектом авторского права
+команды, указанной выше.
+
+Без предварительного письменного разрешения правообладателей запрещается:
+копировать, изменять, распространять, публиковать, продавать, сдавать в аренду,
+выдавать за свою разработку, использовать в коммерческих и иных проектах
+игру целиком или любую её часть.
+
+Просмотр исходного кода на GitHub не даёт права на его использование.
+
+────────────────────────────────────────────────────────────────────
+
+ENGLISH
+
+The game "1465 — Qazaq Khanate" ("1465 — Қазақ хандығы"), including its source
+code, script, Kazakh and Russian texts, music and sounds, user interface,
+illustrations, video, and the models and graphics created by the team, is
+copyrighted by the team named above.
+
+Without prior written permission from the copyright holders, you may not copy,
+modify, distribute, publish, sell, sublicense, present as your own work, or use
+in commercial or any other projects the game as a whole or any part of it.
+
+Viewing the source code on GitHub does not grant any right to use it.
+
+────────────────────────────────────────────────────────────────────
+
+ҚАЗАҚША
+
+«1465 — Қазақ хандығы» ойыны (бастапқы коды, сценарийі, мәтіндері, музыкасы,
+интерфейсі, суреттері, бейнелері және команда жасаған графикасы) жоғарыда
+аталған команданың авторлық құқығымен қорғалған. Құқық иелерінің жазбаша
+рұқсатынсыз ойынды немесе оның кез келген бөлігін көшіруге, өзгертуге,
+таратуға, сатуға және өз жұмысы ретінде көрсетуге тыйым салынады.
+
+────────────────────────────────────────────────────────────────────
+
+THIRD-PARTY ASSETS / СТОРОННИЕ МАТЕРИАЛЫ
+
+The warrior and horse models in public/models/ are based on 0 A.D.
+(Wildfire Games) and Terra Magna assets and are licensed under Creative Commons
+Attribution-ShareAlike 3.0. These files and their modified versions remain
+under CC BY-SA 3.0 — see public/models/LICENSE.txt. This notice does not
+restrict them.
+
+Модели воинов и коней в public/models/ созданы на основе материалов 0 A.D.
+(Wildfire Games) и Terra Magna и распространяются по лицензии Creative Commons
+Attribution-ShareAlike 3.0. Эти файлы и их изменённые версии остаются под
+CC BY-SA 3.0 — см. public/models/LICENSE.txt. Настоящее уведомление на них
+не распространяется.
+
+Libraries / библиотеки: three.js (MIT), Vite (MIT), TypeScript (Apache-2.0),
+Vitest (MIT) — under their own licenses.
+
+────────────────────────────────────────────────────────────────────
+
+Permission requests / разрешения: https://github.com/Nurbek-2075/igra

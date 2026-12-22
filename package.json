@@ -1,6 +1,7 @@
 {
   "name": "igra-1465",
   "private": true,
+  "license": "UNLICENSED",
   "type": "module",
   "scripts": {
     "dev": "vite",
