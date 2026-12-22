@@ -12,6 +12,8 @@ function setup() {
 it('радиус 8 м и 20 последовательных приказов', () => {
   const b = setup()
   const u = b.squads()[0]
+  // Свободный коридор для проверки движения без перехвата противником.
+  for (const enemy of b.squads().filter(u => u.side === 'enemy')) enemy.mode = 'dead'
   expect(issueOrder(b, { x: u.x + 8, z: u.z })).toBe('select')
   for (let i = 0; i < 20; i++) {
     const goal = { x: i % 2 ? -50 : -65, z: 50 }
@@ -33,8 +35,10 @@ it('ручная цель важнее ближайшей, приказ идти
   expect(near.health).toBe(980)
   expect(far.health).toBeLessThan(840)
   issueOrder(b, { x: -80, z: 10 })
+  expect(a).toMatchObject({ mode: 'move', targetId: null })
   b.update(6)
-  expect(a).toMatchObject({ x: -80, targetId: null })
+  expect(a).toMatchObject({ x: -80, z: 10 })
+  expect(a.targetId).not.toBe(far.id)
 })
 
 it('группа, пауза, сброс и защита от выбора врага', () => {

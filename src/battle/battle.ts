@@ -1,4 +1,5 @@
-import type { BattleApi, GameEvent, SceneId, SquadState } from '../core/types'
+import type { BattleApi, GameEvent, SceneId, SquadKind, SquadState } from '../core/types'
+import { createEnemyAI, separateSquads, spawnWave, type Visible } from './enemyAI'
 import { MAP_HALF_SIZE, stats, TICKS_PER_SECOND } from './balance'
 import { openingSquads } from './scenes'
 import { createCombat } from './combat'
@@ -9,6 +10,7 @@ interface Point { x: number; z: number }
 export interface BattleController extends BattleApi {
   moveTo(point: Point): boolean
   attack(id: number): boolean
+  spawnWave(kinds: readonly SquadKind[], visible: Visible): boolean
   isSelected(id: number): boolean
   isPaused(): boolean
   finish(result: 'victory' | 'defeat'): void
@@ -23,6 +25,7 @@ export function createBattle(emit: (event: GameEvent) => void): BattleController
   let paused = false
   let ticks = 0
   let combat = createCombat()
+  let think = createEnemyAI()
 
   function step() {
     for (const unit of units) {
@@ -55,7 +58,9 @@ export function createBattle(emit: (event: GameEvent) => void): BattleController
         unit.z += travel * dz / distance
       }
     }
+    think(units)
     combat(units, attacks)
+    separateSquads(units)
     for (const unit of units) {
       if (unit.mode !== 'move') orders.delete(unit.id)
       if (unit.mode === 'dead' || unit.mode === 'flee') attacks.delete(unit.id)
@@ -68,6 +73,7 @@ export function createBattle(emit: (event: GameEvent) => void): BattleController
       active = scene
       units = openingSquads()
       combat = createCombat()
+      think = createEnemyAI()
       selected.clear()
       orders.clear()
       attacks.clear()
@@ -76,6 +82,7 @@ export function createBattle(emit: (event: GameEvent) => void): BattleController
       emit({ type: 'sceneStart', scene })
     },
     squads: () => units,
+    spawnWave: (kinds, visible) => !!active && !paused && spawnWave(units, kinds, visible),
     carts: () => [],
     select(ids) {
       selected = new Set(units.filter(u => u.side === 'khanate' && u.mode !== 'dead' && ids.includes(u.id)).map(u => u.id))

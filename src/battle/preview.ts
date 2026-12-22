@@ -21,11 +21,14 @@ export function mountPreview(root: HTMLElement, battle: BattleController,
       b{display:block;width:32px;aspect-ratio:1;line-height:32px;margin:0 auto 6px;
         background:#18627b;border:2px solid #8ddef9;border-radius:50%}
       [data-enemy=true] b{background:#833a40;border-color:#eb9c91}
+      [data-enemy=true]{display:flex;flex-direction:column-reverse;transform:translate(-50%,calc(-100% + 18px))}
+      [data-enemy=true] b{margin:6px auto 0}
+      [data-enemy=true] br,section div[hidden]{display:none}
       [aria-pressed=true] b{outline:2px solid #ffd270;outline-offset:3px}
       button{font:inherit;border:1px solid #897a59;background:#162a34;color:#efc87f;padding:7px 14px;cursor:pointer}
       footer{font-size:14px;color:#ccd5d4;flex-wrap:wrap}
     </style>
-    <header><div><small>1465　 /　 Б3</small><h1>Қазақ хандығы</h1></div><output></output>
+    <header><div><small>1465　 /　 Б4</small><h1>Қазақ хандығы</h1></div><output></output>
     <button type="button">Пауза</button></header>
     <section><canvas></canvas></section>
     <footer><span>1–8 отряд · A все · Пробел пауза</span>
@@ -40,9 +43,19 @@ export function mountPreview(root: HTMLElement, battle: BattleController,
   const labels = { archer: 'Садақшылар', spear: 'Найзагерлер', batyr: 'Батырлар' }
   const modes = { idle: 'Строй', fight: 'Бой', move: 'Марш', flee: 'Бегство', dead: 'Разбит' }
   let view: CameraView
+  const markers: HTMLElement[] = []
   const world: Pick<WorldApi, 'setCamera' | 'pickGround'> = {
     setCamera(v) { view = { ...v } },
     pickGround(x, y) {
+      // В ближнем бою значки раздвинуты. Попадание по значку важнее точки под ним.
+      for (let i = markers.length - 1; i >= 0; i--) {
+        if (markers[i].hidden) continue
+        const badge = markers[i].children[0].getBoundingClientRect()
+        if (x >= badge.left && x <= badge.right && y >= badge.top && y <= badge.bottom) {
+          const unit = battle.squads()[i]
+          return { x: unit.x, z: unit.z }
+        }
+      }
       const r = canvas.getBoundingClientRect()
       const scale = view.distance / r.height
       const dx = (x - r.left - r.width / 2) * scale
@@ -53,20 +66,12 @@ export function mountPreview(root: HTMLElement, battle: BattleController,
     },
   }
   const controls = bindControls(canvas, battle, world)
-  const markers: HTMLElement[] = []
   subscribe(event => {
     if (!('scene' in event)) return
     const titles = { sceneStart: 'Сцена', victory: 'Победа', defeat: 'Поражение' }
     status.textContent = titles[event.type] + ' · ' + event.scene
     if (event.type !== 'sceneStart') return
     markers.splice(0).forEach(el => el.remove())
-    for (const unit of battle.squads()) {
-      const marker = document.createElement('div')
-      marker.dataset.enemy = String(unit.side === 'enemy')
-      marker.innerHTML = '<b>' + unit.id + '</b><span></span><br><small></small>'
-      field.append(marker)
-      markers.push(marker)
-    }
   })
   if (import.meta.env.DEV) window.addEventListener('keydown', e => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
@@ -108,11 +113,22 @@ export function mountPreview(root: HTMLElement, battle: BattleController,
       ctx.stroke()
     }
     const matrix = ctx.getTransform()
-    battle.squads().forEach((unit, i) => {
-      const marker = markers[i]
+    const units = battle.squads()
+    units.forEach((unit, i) => {
+      let marker = markers[i]
+      if (!marker) {
+        marker = document.createElement('div')
+        marker.dataset.enemy = String(unit.side === 'enemy')
+        marker.innerHTML = '<b>' + unit.id + '</b><span></span><br><small></small>'
+        field.append(marker)
+        markers.push(marker)
+      }
       const pos = matrix.transformPoint({ x: unit.x, y: unit.z })
       marker.style.left = pos.x / pixel + 'px'
-      marker.style.top = pos.y / pixel + 'px'
+      const close = units.some(other => other.side !== unit.side && other.mode !== 'dead' &&
+        Math.hypot(other.x - unit.x, other.z - unit.z) * scale < 42)
+      const offset = close ? (unit.side === 'enemy' ? -22 : 22) : 0
+      marker.style.top = pos.y / pixel + offset + 'px'
       marker.ariaPressed = String(battle.isSelected(unit.id))
       marker.hidden = unit.mode === 'dead'
       const label = labels[unit.kind] + ' · ' + unit.alive

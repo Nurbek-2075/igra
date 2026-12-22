@@ -19,7 +19,8 @@ it.each([
   ['archer', 'spear', 84], ['spear', 'batyr', 112], ['batyr', 'archer', 140],
   ['archer', 'batyr', 60], ['spear', 'archer', 80], ['batyr', 'spear', 100],
 ] as const)('%s против %s — %i урона в секунду', (kind, enemy, dps) => {
-  const { battle, b } = setup(kind, enemy, 3)
+  // Лучник за первый шаг успевает отъехать на 14/30 м.
+  const { battle, b } = setup(kind, enemy, enemy === 'archer' ? 2.5 : 3)
   const hp = b.health
   battle.update(1 / 30)
   expect(hp - b.health).toBeCloseTo(dps / 30)
@@ -42,7 +43,7 @@ it('снимает 1,5 духа за процент здоровья и восс
   expect(b.health).toBeCloseTo(896)
   expect(b.morale).toBeCloseTo(100 - 150 * 84 / 980)
   expect(a.morale).toBe(75)
-  b.x = 50.01
+  b.x = 190
   battle.update(1)
   expect(b.health).toBeCloseTo(896)
   expect(a.morale).toBeCloseTo(77)

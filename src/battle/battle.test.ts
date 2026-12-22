@@ -28,7 +28,8 @@ describe('Б1', () => {
   it('двигает только выбранных союзников и останавливается точно в цели', () => {
     const { battle } = setup()
     const [a, b, , enemy] = battle.squads()
-    const before = [{ ...b }, { ...enemy }]
+    const before = { ...b }
+    const control = setup().battle
     battle.select([a.id, enemy.id, 999])
     const goal = { x: a.x + 21, z: a.z + 28 }
     battle.moveTo(goal)
@@ -36,7 +37,11 @@ describe('Б1', () => {
     expect(Math.hypot(a.x - goal.x, a.z - goal.z)).toBeCloseTo(21)
     battle.update(2)
     expect(a).toMatchObject({ ...goal, mode: 'idle' })
-    expect([b, enemy]).toEqual(before)
+    control.select([a.id])
+    control.moveTo(goal)
+    control.update(3)
+    expect(b).toEqual(before)
+    expect(enemy).toEqual(control.squads()[3])
   })
 
   it('одинаково считает при 30 и 144 кадрах в секунду', () => {

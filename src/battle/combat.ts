@@ -46,7 +46,9 @@ export function createCombat() {
     for (const u of units) {
       if (u.mode === 'dead' || u.mode === 'flee' || u.mode === 'move') continue
       let target: SquadState | undefined
-      if (attacks.has(u.id)) {
+      if (u.side === 'enemy') {
+        target = units.find(v => v.id === u.targetId)
+      } else if (attacks.has(u.id)) {
         target = units.find(v => v.id === attacks.get(u.id))
       } else if (tick >= (nextSearch.get(u.id) ?? 0)) {
         target = nearest(u, units)
