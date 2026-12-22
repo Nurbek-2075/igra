@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 export const CLIPS = ['idle', 'move', 'attack', 'death'] as const;
 export type ClipName = (typeof CLIPS)[number];
-export type UnitName = 'archer' | 'spear' | 'batyr' | 'khan' | 'people' | 'horse';
+export type UnitName = 'archer' | 'spear' | 'batyr' | 'khan' | 'people' | 'women' | 'horse';
 
 /** Кадров на движение. Записываем на один больше: последний равен первому, петля идёт без рывка. */
 export const FRAMES = 16;

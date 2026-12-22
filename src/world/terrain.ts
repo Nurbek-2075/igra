@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CAMP, edgeDistance, heightAt, heights, LAND_SIZE, riverDistance, SEGMENTS } from './height';
+import { CAMP, edgeDistance, heightAt, heights, KHAN_HILL, LAND_SIZE, riverDistance, SEGMENTS } from './height';
 import { fbm, smoothstep } from './noise';
 import { glsl, shared } from './shared';
 
@@ -34,7 +34,9 @@ export const maskTexture = (() => {
       const shore = d < 26 ? smoothstep(0.2, 0.85, heightAt(x, z)) : 1;
       const moisture = smoothstep(42, 12, d) * 0.9 + fbm(x * 0.012, z * 0.012, 3, 21) * 0.4;
       const o = (j * MASK + i) * 4;
-      data[o] = shore * (1 - dirt * 0.9) * smoothstep(330, 250, e) * 255;
+      // На вершине Қозыбасы лежит белый войлок: травы под ним нет.
+      const felt = smoothstep(0.85, 1.25, Math.hypot((x - KHAN_HILL.x) / 6.5, (z - KHAN_HILL.z - 1.4) / 4.6));
+      data[o] = felt * shore * (1 - dirt * 0.9) * smoothstep(330, 250, e) * 255;
       data[o + 1] = dirt * 255;
       data[o + 2] = Math.max(0, Math.min(1, moisture)) * 255;
       data[o + 3] = shore * 255;

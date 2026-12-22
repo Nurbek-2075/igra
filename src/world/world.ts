@@ -12,6 +12,7 @@ import { Khans } from '../models/khans';
 import { CameraFlight, startView } from './cameraPaths';
 import { Camp } from './camp';
 import { createFlora } from './flora';
+import { createBalbals } from '../models/steppe';
 import { Grass } from './grass';
 import { FIELD_HALF, heightAt } from './height';
 import { Light } from './light';
@@ -89,7 +90,7 @@ export class World implements WorldApi {
     this.light = new Light(this.scene);
     this.sky = new Sky(noise);
     this.grass = new Grass(noise);
-    this.scene.add(this.sky.mesh, createTerrain(noise), createRiver(noise), createFlora(), this.grass.group, this.columns.group);
+    this.scene.add(this.sky.mesh, createTerrain(noise), createRiver(noise), createFlora(), createBalbals(), this.grass.group, this.columns.group);
 
     this.battleFires = new Fires(noise);
     this.cartFires = new Fires(noise);
@@ -325,7 +326,7 @@ export class World implements WorldApi {
 
   private async loadModels(): Promise<void> {
     try {
-      const names: UnitName[] = ['archer', 'spear', 'batyr', 'khan', 'people', 'horse'];
+      const names: UnitName[] = ['archer', 'spear', 'batyr', 'khan', 'people', 'women', 'horse'];
       const units = Object.fromEntries(await Promise.all(names.map(async (n) => [n, await bakeUnit(n)]))) as Record<UnitName, BakedUnit>;
       const army = new Army(units);
       const khans = new Khans(units.khan);

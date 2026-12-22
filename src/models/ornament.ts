@@ -207,3 +207,34 @@ export function createRugTexture(a: string, b: string): THREE.CanvasTexture {
   feltGrain(ctx, 16, 1500);
   return finish(canvas);
 }
+
+/** Ақ киіз: белый войлок с красной каймой и рогами по краям. */
+export function createFeltTexture(): THREE.CanvasTexture {
+  const { canvas, ctx } = makeCanvas(1024, 640);
+  ctx.fillStyle = '#f0e9da';
+  ctx.fillRect(0, 0, 1024, 640);
+  feltGrain(ctx, 31, 5000);
+  ctx.strokeStyle = FELT.madder;
+  ctx.lineWidth = 26;
+  ctx.strokeRect(13, 13, 998, 614);
+  ctx.strokeStyle = FELT.ochre;
+  ctx.lineWidth = 7;
+  ctx.strokeRect(34, 34, 956, 572);
+  for (const [n, length, across, turn] of [[9, 1024, 640, 0], [5, 640, 1024, Math.PI / 2]] as const) {
+    for (const flip of [0, Math.PI]) {
+      ctx.save();
+      ctx.translate(512, 320);
+      ctx.rotate(turn + flip);
+      for (let i = 0; i < n; i++) drawHorn(ctx, ((i + 0.5) / n - 0.5) * (length - 150), across / 2 - 42, 84, FELT.madder, 1.1);
+      ctx.restore();
+    }
+  }
+  for (const flip of [1, -1]) {
+    ctx.save();
+    ctx.translate(512, 320);
+    ctx.scale(1, flip);
+    drawHorn(ctx, 0, -2, 170, FELT.indigo, 1.2);
+    ctx.restore();
+  }
+  return finish(canvas);
+}
