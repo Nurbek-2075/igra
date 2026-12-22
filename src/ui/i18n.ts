@@ -14,7 +14,7 @@ const TITLE_BY_LANG: Record<Lang, string> = {
 type Listener = (lang: Lang) => void;
 
 const listeners = new Set<Listener>();
-let store = safeStore(() => (typeof window !== 'undefined' ? window.localStorage : (() => { throw new Error('no window'); })()));
+let store = safeStore(() => (typeof window !== 'undefined' ? window.sessionStorage : (() => { throw new Error('no window'); })()));
 let current: Lang = detectInitialLang();
 
 function isLang(value: string | null | undefined): value is Lang {

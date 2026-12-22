@@ -1,0 +1,717 @@
+/* ===== Интерактивное обучение: компактная полоска ментора Керей-хана ===== */
+.tutorial {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 6;
+}
+
+.tut-card {
+  position: absolute;
+  top: 74px;
+  left: 16px;
+  width: min(350px, 34vw);
+  max-height: calc(100vh - 180px);
+  overflow-y: auto;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 9px;
+  background: rgba(11, 15, 20, 0.88);
+  border: 1px solid rgba(226, 214, 192, 0.24);
+  box-shadow:
+    0 14px 34px rgba(0, 0, 0, 0.54),
+    inset 0 1px 0 rgba(255, 248, 232, 0.08);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: var(--ink, #f3e9d2);
+  font-family: var(--sans, system-ui, sans-serif);
+}
+
+.tut-card.enter {
+  animation: tutIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tut-card.volley {
+  border-color: rgba(212, 169, 79, 0.52);
+}
+
+.tut-card.freedom {
+  border-color: rgba(138, 179, 105, 0.45);
+  background: rgba(12, 19, 17, 0.9);
+  padding-bottom: 13px;
+}
+
+/* ===== Компактная шапка: портрет 44×44 + шаг + всегда видимая кнопка «Өткізу» ===== */
+.tut-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.tut-portrait {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 7px;
+  overflow: hidden;
+  border: 1px solid rgba(212, 169, 79, 0.4);
+  background: #141a22;
+  box-shadow:
+    0 4px 10px rgba(0, 0, 0, 0.45),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.35);
+}
+
+.tut-portrait img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+}
+
+.tut-meta {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tut-meta-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tut-badge {
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(212, 169, 79, 0.92);
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tut-title {
+  font-family: var(--serif, Georgia, serif);
+  font-size: 15px;
+  font-weight: 700;
+  color: #f6eedb;
+  line-height: 1.2;
+}
+
+.tut-pips {
+  display: flex;
+  gap: 3px;
+  margin-top: 2px;
+}
+
+.tut-pip {
+  flex: 1;
+  height: 2.5px;
+  border-radius: 99px;
+  background: rgba(226, 214, 192, 0.16);
+  transition: background-color 0.2s ease;
+}
+
+.tut-pip.done {
+  background: rgba(138, 179, 105, 0.78);
+}
+
+.tut-pip.current {
+  background: var(--gold, #d4a94f);
+}
+
+/* ===== Короткая реплика и строка действия ===== */
+.tut-speech {
+  margin: 0;
+  padding: 1px 0 1px 9px;
+  border-left: 2px solid rgba(212, 169, 79, 0.52);
+  font-size: 12px;
+  line-height: 1.38;
+  color: rgba(243, 233, 210, 0.86);
+  font-style: italic;
+}
+
+.tut-task-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 9px;
+  border-radius: 6px;
+  background: rgba(226, 214, 192, 0.06);
+  border: 1px solid rgba(226, 214, 192, 0.14);
+}
+
+.tut-task {
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: #f5ecda;
+}
+
+/* ===== Светящиеся клавиши ===== */
+.tut-keys {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tut-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 4px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: rgba(243, 233, 210, 0.8);
+  background: rgba(20, 26, 34, 0.94);
+  border: 1px solid rgba(226, 214, 192, 0.28);
+  border-bottom-width: 2px;
+  line-height: 1;
+}
+
+.tut-key.active {
+  color: #fff6df;
+  background: rgba(88, 66, 24, 0.72);
+  border-color: rgba(235, 191, 96, 0.92);
+  box-shadow: 0 0 10px rgba(212, 169, 79, 0.52);
+  animation: tutKeyGlow 1.5s ease-in-out infinite;
+}
+
+.tut-key.done {
+  color: #d9eec6;
+  background: rgba(61, 88, 45, 0.58);
+  border-color: rgba(138, 179, 105, 0.7);
+  box-shadow: none;
+  animation: none;
+}
+
+/* ===== Компактные чипы прогресса для камеры и армии ===== */
+.tut-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tut-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px 3px 5px;
+  border-radius: 999px;
+  font-size: 11px;
+  line-height: 1.2;
+  color: rgba(243, 233, 210, 0.76);
+  background: rgba(226, 214, 192, 0.05);
+  border: 1px solid rgba(226, 214, 192, 0.16);
+  transition: color 0.18s ease, border-color 0.18s ease, background-color 0.18s ease;
+}
+
+.tut-check.active {
+  color: #fff2d1;
+  background: rgba(212, 169, 79, 0.14);
+  border-color: rgba(212, 169, 79, 0.65);
+}
+
+.tut-check-mark {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9px;
+  font-weight: 700;
+  border: 1px solid rgba(226, 214, 192, 0.34);
+  color: transparent;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.tut-check.done {
+  color: #d7e9c6;
+  background: rgba(94, 130, 68, 0.18);
+  border-color: rgba(138, 179, 105, 0.45);
+}
+
+.tut-check.done .tut-check-mark {
+  border-color: rgba(138, 179, 105, 0.85);
+  background: rgba(127, 163, 90, 0.32);
+  color: #cfe8b8;
+}
+
+/* ===== Компактный треугольник преимуществ RPS (этап 4) ===== */
+.tut-rps {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgba(16, 22, 30, 0.78);
+  border: 1px solid rgba(212, 169, 79, 0.28);
+}
+
+.tut-rps-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tut-rps-title {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: rgba(212, 169, 79, 0.94);
+}
+
+.tut-rps-cycle {
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: rgba(243, 233, 210, 0.88);
+  white-space: nowrap;
+}
+
+.tut-rps-badges {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.tut-rps-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 3px 4px;
+  border-radius: 5px;
+  background: rgba(226, 214, 192, 0.055);
+  border: 1px solid rgba(226, 214, 192, 0.14);
+  font-size: 10px;
+  line-height: 1.1;
+}
+
+.tut-rps-ico {
+  flex: none;
+  font-size: 11px;
+}
+
+.tut-rps-strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #e9f2d9;
+  font-weight: 700;
+}
+
+.tut-rps-arrow {
+  flex: none;
+  color: rgba(212, 169, 79, 0.92);
+  font-weight: 700;
+}
+
+/* ===== Мягкая подсказка (nudge) ===== */
+.tut-nudge {
+  padding: 5px 8px;
+  border-radius: 5px;
+  font-size: 11.5px;
+  line-height: 1.3;
+  color: #f3d296;
+  background: rgba(224, 165, 79, 0.12);
+  border: 1px solid rgba(224, 165, 79, 0.36);
+}
+
+/* ===== Кнопки ===== */
+.tut-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding-top: 1px;
+}
+
+.tut-btn-primary {
+  appearance: none;
+  cursor: pointer;
+  padding: 6px 14px;
+  border-radius: 6px;
+  border: 1px solid rgba(212, 169, 79, 0.68);
+  background: rgba(212, 169, 79, 0.2);
+  color: #f6eedb;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+}
+
+.tut-btn-primary:hover {
+  background: rgba(212, 169, 79, 0.32);
+  border-color: rgba(212, 169, 79, 0.92);
+}
+
+.tut-btn-primary:active {
+  transform: translateY(1px);
+}
+
+.tut-btn-skip {
+  flex: none;
+  appearance: none;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 4px;
+  border: 1px solid rgba(224, 216, 200, 0.2);
+  background: rgba(224, 216, 200, 0.06);
+  color: rgba(224, 216, 200, 0.78);
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.tut-btn-skip:hover {
+  color: #f6eedb;
+  border-color: rgba(224, 216, 200, 0.45);
+  background: rgba(224, 216, 200, 0.14);
+}
+
+.tut-btn-primary:focus-visible,
+.tut-btn-skip:focus-visible {
+  outline: 2px solid var(--gold, #d4a94f);
+  outline-offset: 2px;
+}
+
+/* ===== Полоса авто-скрытия в финале ===== */
+.tut-freedom-track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 0 0 9px 9px;
+  background: rgba(138, 179, 105, 0.14);
+}
+
+.tut-freedom-bar {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: left center;
+  background: rgba(138, 179, 105, 0.82);
+}
+
+/* ===== Слой живых 3D-маркеров поля боя ===== */
+.tut-world-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+  overflow: hidden;
+}
+
+.tut-marker {
+  position: fixed;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  will-change: transform;
+  transition: opacity 0.18s ease;
+}
+
+.tut-marker.is-muted {
+  opacity: 0.58;
+}
+
+.tut-marker-anchor {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform: translate(-50%, -100%);
+}
+
+.tut-marker-enemy .tut-marker-anchor,
+.tut-marker-intercept .tut-marker-anchor {
+  transform: translate(-50%, -50%);
+}
+
+.tut-marker-badge {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  font-family: var(--sans, system-ui, sans-serif);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+.tut-marker-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+/* Золотой шеврон над своими лучниками / копейщиками */
+.tut-marker-archer .tut-marker-badge,
+.tut-marker-spear .tut-marker-badge {
+  flex-direction: column-reverse;
+  gap: 2px;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  color: #f3c862;
+  animation: tutBounce 1.15s ease-in-out infinite;
+}
+
+.tut-marker-archer .tut-marker-label,
+.tut-marker-spear .tut-marker-label {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(16, 18, 22, 0.88);
+  border: 1px solid rgba(243, 200, 98, 0.72);
+  color: #fff2cc;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+}
+
+.tut-marker-archer .tut-marker-glyph,
+.tut-marker-spear .tut-marker-glyph {
+  font-size: 24px;
+  color: #f6cd68;
+  text-shadow:
+    0 2px 10px rgba(0, 0, 0, 0.9),
+    0 0 12px rgba(246, 205, 104, 0.7);
+}
+
+/* Красный пульсирующий прицел на ближайшем враге */
+.tut-marker-enemy .tut-marker-badge {
+  background: rgba(46, 14, 12, 0.88);
+  border: 1.5px solid rgba(235, 92, 74, 0.92);
+  color: #ffe3dd;
+  animation: tutReticlePulse 1.1s ease-in-out infinite;
+}
+
+.tut-marker-enemy .tut-marker-glyph {
+  color: #ff6f5b;
+  font-size: 18px;
+  text-shadow: 0 0 10px rgba(255, 111, 91, 0.8);
+}
+
+.tut-ring-enemy {
+  position: absolute;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  border: 2px solid rgba(235, 92, 74, 0.82);
+  box-shadow: 0 0 16px rgba(235, 92, 74, 0.45);
+  animation: tutRingExpand 1.4s ease-out infinite;
+}
+
+/* Красный предупреждающий значок «!» над вражеской конницей */
+.tut-marker-cavalry .tut-marker-badge {
+  background: rgba(58, 16, 12, 0.92);
+  border: 1.5px solid rgba(255, 107, 74, 0.95);
+  color: #ffe8de;
+  animation: tutThreatPulse 0.9s ease-in-out infinite;
+}
+
+.tut-marker-cavalry .tut-marker-glyph {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #e84e38;
+  color: #fff;
+  font-size: 13px;
+}
+
+/* Зелёный маячок перехвата на земле перед лучниками */
+.tut-marker-intercept .tut-marker-badge {
+  flex-direction: column-reverse;
+  gap: 2px;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  transform: translateY(-20px);
+  animation: tutBounce 1s ease-in-out infinite;
+}
+
+.tut-marker-intercept .tut-marker-label {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(10, 26, 18, 0.9);
+  border: 1px solid rgba(110, 231, 154, 0.82);
+  color: #dcffe8;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+}
+
+.tut-marker-intercept .tut-marker-glyph {
+  font-size: 24px;
+  color: #6ee79a;
+  text-shadow:
+    0 2px 10px rgba(0, 0, 0, 0.9),
+    0 0 12px rgba(110, 231, 154, 0.8);
+}
+
+.tut-ring-intercept {
+  position: absolute;
+  width: 68px;
+  height: 30px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(110, 231, 154, 0.92);
+  background: rgba(110, 231, 154, 0.16);
+  box-shadow: 0 0 18px rgba(110, 231, 154, 0.55);
+  animation: tutBeaconRing 1.35s ease-in-out infinite;
+}
+
+@keyframes tutIn {
+  from {
+    opacity: 0;
+    transform: translate(-8px, 4px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(0, 0);
+  }
+}
+
+@keyframes tutKeyGlow {
+  0%, 100% {
+    box-shadow: 0 0 6px rgba(212, 169, 79, 0.36);
+  }
+  50% {
+    box-shadow: 0 0 14px rgba(235, 191, 96, 0.78);
+  }
+}
+
+@keyframes tutBounce {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+@keyframes tutReticlePulse {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 0 10px rgba(235, 92, 74, 0.45);
+  }
+  50% {
+    transform: scale(1.06);
+    box-shadow: 0 0 20px rgba(255, 111, 91, 0.8);
+  }
+}
+
+@keyframes tutRingExpand {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.75);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.45);
+  }
+}
+
+@keyframes tutThreatPulse {
+  0%, 100% {
+    transform: scale(1);
+    border-color: rgba(255, 107, 74, 0.85);
+  }
+  50% {
+    transform: scale(1.07);
+    border-color: rgba(255, 196, 120, 1);
+  }
+}
+
+@keyframes tutBeaconRing {
+  0%, 100% {
+    transform: scale(0.92);
+    opacity: 0.78;
+  }
+  50% {
+    transform: scale(1.12);
+    opacity: 1;
+  }
+}
+
+@media (max-width: 960px) {
+  .tut-card {
+    top: 70px;
+    left: 12px;
+    width: min(330px, 44vw);
+    padding: 9px 11px;
+    gap: 6px;
+  }
+
+  .tut-title {
+    font-size: 14px;
+  }
+
+  .tut-speech,
+  .tut-task {
+    font-size: 11.5px;
+  }
+
+  .tut-rps-badges {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tut-card.enter,
+  .tut-key.active,
+  .tut-marker,
+  .tut-marker-archer .tut-marker-badge,
+  .tut-marker-spear .tut-marker-badge,
+  .tut-marker-enemy .tut-marker-badge,
+  .tut-ring-enemy,
+  .tut-marker-cavalry .tut-marker-badge,
+  .tut-marker-intercept .tut-marker-badge,
+  .tut-ring-intercept,
+  .tut-pip,
+  .tut-check,
+  .tut-btn-primary,
+  .tut-btn-skip {
+    animation: none !important;
+    transition: none !important;
+  }
+}

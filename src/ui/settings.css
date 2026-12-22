@@ -1,0 +1,227 @@
+/* Minimal translucent dark-slate Settings modal — matches menu minimalism. */
+
+.st-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(8, 11, 15, 0.56);
+  backdrop-filter: blur(5px);
+  animation: stFadeIn 0.18s ease-out both;
+}
+
+.st-panel {
+  width: min(440px, 100%);
+  padding: 28px 30px 24px;
+  background: rgba(13, 17, 22, 0.92);
+  border: 1px solid rgba(235, 228, 214, 0.18);
+  color: #ebe4d6;
+  backdrop-filter: blur(14px);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.58);
+  animation: stRiseIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.st-header {
+  padding-bottom: 14px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid rgba(235, 228, 214, 0.14);
+}
+
+.st-title {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #ebe4d6;
+}
+
+.st-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+}
+
+.st-label {
+  font-family: var(--sans);
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(235, 228, 214, 0.68);
+}
+
+.st-sound-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border: 1px solid rgba(235, 228, 214, 0.22);
+  background: rgba(235, 228, 214, 0.06);
+  color: #ebe4d6;
+  font-family: var(--sans);
+  font-size: 13px;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.st-sound-btn.is-muted {
+  color: rgba(235, 228, 214, 0.56);
+  border-color: rgba(235, 228, 214, 0.14);
+  background: transparent;
+}
+
+.st-sound-btn:hover,
+.st-sound-btn:focus-visible {
+  outline: none;
+  border-color: rgba(235, 228, 214, 0.6);
+  background: rgba(235, 228, 214, 0.12);
+  color: #ebe4d6;
+}
+
+.st-sound-icon {
+  display: inline-flex;
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+
+.st-sound-icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+.st-lang {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.st-lang-btn {
+  appearance: none;
+  border: 0;
+  padding: 5px 4px;
+  background: transparent;
+  color: rgba(235, 228, 214, 0.46);
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.16em;
+  cursor: pointer;
+  transition: color 0.16s ease;
+}
+
+.st-lang-btn:hover,
+.st-lang-btn:focus-visible {
+  outline: none;
+  color: rgba(235, 228, 214, 0.88);
+}
+
+.st-lang-btn.active {
+  color: #ebe4d6;
+  font-weight: 700;
+}
+
+.st-lang-sep {
+  color: rgba(235, 228, 214, 0.28);
+  font-size: 11px;
+  user-select: none;
+}
+
+.st-controls {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(235, 228, 214, 0.14);
+}
+
+.st-controls-title {
+  margin: 0 0 10px;
+  font-family: var(--sans);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(235, 228, 214, 0.56);
+}
+
+.st-controls-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.st-control-item {
+  font-family: var(--sans);
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: rgba(235, 228, 214, 0.82);
+}
+
+.st-footer {
+  margin-top: 22px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(235, 228, 214, 0.12);
+  display: flex;
+  justify-content: flex-end;
+}
+
+.st-close-btn {
+  appearance: none;
+  border: 1px solid rgba(235, 228, 214, 0.24);
+  background: transparent;
+  padding: 8px 22px;
+  color: #ebe4d6;
+  font-family: var(--serif);
+  font-size: 15px;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.st-close-btn:hover,
+.st-close-btn:focus-visible {
+  outline: none;
+  background: #e8dfd0;
+  border-color: #e8dfd0;
+  color: #14181e;
+}
+
+@keyframes stFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes stRiseIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 480px) {
+  .st-panel {
+    padding: 22px 20px 18px;
+  }
+  .st-row {
+    flex-wrap: wrap;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .st-backdrop,
+  .st-panel {
+    animation: none !important;
+  }
+  .st-sound-btn,
+  .st-lang-btn,
+  .st-close-btn {
+    transition: none !important;
+  }
+}

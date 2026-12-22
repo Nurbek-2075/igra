@@ -17,6 +17,7 @@ import { createMenu } from './menu';
 import { decoratePanel } from './ornament';
 import { createProclamation } from './proclamation';
 import type { Steppe } from './steppe';
+import { createTutorial, type TutorialCameraCue, type TutorialToScreen, type TutorialView } from './tutorial';
 
 /** Сцены с боем — в них панель боя. 2.1 (ставка) и 2.3 (провозглашение) — свои экраны. */
 const BATTLE_SCENES: readonly SceneId[] = ['1.1', '1.2', '2.2', '2.4'];
@@ -47,6 +48,8 @@ export interface ScreensDeps {
   showBuilding(building: Building): void;
   /** WorldApi.toScreen Участника 1; пока мира нет — простая проекция. */
   toScreen: ToScreen;
+  /** 3D-проекция с высотой y для живых маркеров обучения. */
+  toScreen3D?: TutorialToScreen;
   /** Хуки жизненного цикла для стыковки с 3D-миром и управлением боем. */
   onEnterScene?: (scene: SceneId, progress: Progress) => void;
   onBattleMount?: (scene: SceneId, battle: BattleApi, layer: HTMLElement, hints: HintsView | null) => void;
@@ -56,6 +59,12 @@ export interface ScreensDeps {
   onZoomIn?: () => void;
   onZoomOut?: () => void;
   onResetCamera?: () => void;
+  onTutorial?(): void;
+  onFocusCamera?(kind: 'center' | 'archer' | 'spear' | 'reset'): void;
+  onCameraGlide?(cue: TutorialCameraCue): void;
+  onTutorialSpeak?(stage: string): void;
+  startWithTutorial?(scene: SceneId, progress: Progress): boolean;
+  onTutorialComplete?(): void;
 }
 
 interface Extra {
@@ -78,7 +87,14 @@ export class Screens implements FlowView {
   flow!: Flow;
   battle: BattleApi | null = null;
   hud: Hud | null = null;
+  tutorial: TutorialView | null = null;
+  private tutorialFreezeCombat = false;
   private readonly badge = h('div', { class: 'scene-badge' });
+
+  /** true — во время этапов 1–2 обучения бой стоит, но 3D-мир и камера живые. */
+  get freezeCombat(): boolean {
+    return Boolean(this.tutorial?.active && this.tutorialFreezeCombat);
+  }
   private introSkip: (() => void) | null = null;
   private introDestroy: (() => void) | null = null;
   private extras: Extra[] = [];
@@ -94,6 +110,8 @@ export class Screens implements FlowView {
     this.introDestroy = null;
     this.battle = null;
     this.hud = null;
+    this.tutorial = null;
+    this.tutorialFreezeCombat = false;
     this.introSkip = null;
     sfx.setPaused(false);
     music.setPaused(false);
@@ -107,14 +125,23 @@ export class Screens implements FlowView {
     this.badge.textContent = sceneLabel;
   }
 
-  private bindHudHooks(hud: Hud, battle: BattleApi, hints: HintsView | null): void {
+  private bindHudHooks(hud: Hud, battle: BattleApi, hints: HintsView | null, tutorial: TutorialView | null = null): void {
     hud.onPause = (p) => {
       sfx.setPaused(p);
       music.setPaused(p);
       voices.setPaused(p);
+      tutorial?.notifyPause();
     };
     hud.onSelect = (ids, source) => {
       hints?.notify('select');
+      const idSet = new Set(ids);
+      if (tutorial) {
+        const kinds = battle
+          .squads()
+          .filter((s) => s.side === 'khanate' && s.mode !== 'dead' && idSet.has(s.id))
+          .map((s) => s.kind);
+        tutorial.notifySelect(kinds, source);
+      }
       if (source === 'card' || source === 'world') {
         const role = pickLeadRole(battle.squads(), ids);
         if (role) voices.speak(role, 'select');
@@ -122,10 +149,29 @@ export class Screens implements FlowView {
     };
     hud.onSelectAll = () => {
       voices.speak('khan', 'all');
+      if (tutorial) {
+        const kinds = battle
+          .squads()
+          .filter((s) => s.side === 'khanate' && s.mode !== 'dead')
+          .map((s) => s.kind);
+        tutorial.notifySelect(kinds, 'all');
+      }
     };
-    hud.onZoomIn = () => this.deps.onZoomIn?.();
-    hud.onZoomOut = () => this.deps.onZoomOut?.();
-    hud.onResetCamera = () => this.deps.onResetCamera?.();
+    hud.onSelectWing = () => {
+      tutorial?.notifyWing();
+    };
+    hud.onZoomIn = () => {
+      this.deps.onZoomIn?.();
+      tutorial?.notifyCamera('zoom');
+    };
+    hud.onZoomOut = () => {
+      this.deps.onZoomOut?.();
+      tutorial?.notifyCamera('zoom');
+    };
+    hud.onResetCamera = () => {
+      this.deps.onResetCamera?.();
+      tutorial?.notifyCamera('reset');
+    };
   }
 
   private renderStubControls(scene: SceneId, layer: HTMLElement): void {
@@ -151,6 +197,7 @@ export class Screens implements FlowView {
       createMenu(canContinue, {
         start: () => this.flow.startNew(),
         continueGame: () => this.flow.continueGame(),
+        tutorial: () => this.deps.onTutorial?.(),
         credits: () => this.showCredits(() => this.flow.toMenu()),
         onMuteChange: (muted) => {
           music.setMuted(muted);
@@ -218,12 +265,43 @@ export class Screens implements FlowView {
       this.mount(layer, sceneBadge(scene));
       this.battle = battle;
       this.hud = hud;
-      const hints = createHints(scene);
-      if (hints) {
-        layer.append(hints.el);
-        this.extras.push(hints);
+      let hints: HintsView | null = null;
+      let tutorial: TutorialView | null = null;
+      if (scene === '1.1' && this.deps.startWithTutorial?.(scene, progress)) {
+        tutorial = createTutorial({
+          onMaskChange: (mask) => this.hud?.applyTutorialMask(mask),
+          onBattlePauseHint: (p) => { this.tutorialFreezeCombat = p; },
+          onCameraFocus: (kind) => this.deps.onFocusCamera?.(kind),
+          onCameraGlide: (cue) => this.deps.onCameraGlide?.(cue),
+          onSpeak: (stage) => this.deps.onTutorialSpeak?.(stage),
+          onUranFlash: () => this.hud?.flashUran(),
+          toScreen: this.deps.toScreen3D ?? ((x, _y, z) => this.deps.toScreen(x, z)),
+          getSquads: () =>
+            battle.squads().map((s) => ({
+              id: s.id,
+              team: s.side === 'khanate' ? 'player' : 'enemy',
+              kind: s.kind,
+              x: s.x,
+              z: s.z,
+              alive: s.mode !== 'dead',
+            })),
+          onComplete: () => {
+            this.tutorialFreezeCombat = false;
+            this.hud?.applyTutorialMask(null);
+            this.deps.onTutorialComplete?.();
+          },
+        });
+        this.tutorial = tutorial;
+        layer.append(tutorial.el);
+        this.extras.push(tutorial);
+      } else {
+        hints = createHints(scene);
+        if (hints) {
+          layer.append(hints.el);
+          this.extras.push(hints);
+        }
       }
-      this.bindHudHooks(hud, battle, hints);
+      this.bindHudHooks(hud, battle, hints, tutorial);
       if (scene === '1.2') {
         const markers = createCartMarkers(battle, this.deps.toScreen);
         layer.prepend(markers.el);
@@ -294,18 +372,28 @@ export class Screens implements FlowView {
         if (BATTLE_SCENES.includes(cur.scene) && this.battle) {
           const battle = this.battle;
           const prevPaused = this.hud?.paused ?? false;
+          const activeTutorial = cur.scene === '1.1' && this.tutorial?.active ? this.tutorial : null;
           const hud = new Hud(battle, cur.scene, cur.progress);
-          for (const x of this.extras) x.destroy();
+          for (const x of this.extras) {
+            if (x !== activeTutorial) x.destroy();
+          }
           this.extras = [];
           layer.append(hud.el);
           this.hud = hud;
-          const hints = createHints(cur.scene);
-          if (hints) {
-            layer.append(hints.el);
-            this.extras.push(hints);
+          let hints: HintsView | null = null;
+          if (activeTutorial) {
+            this.extras.push(activeTutorial);
+            layer.append(activeTutorial.el);
+            activeTutorial.refreshLanguage();
+          } else {
+            hints = createHints(cur.scene);
+            if (hints) {
+              layer.append(hints.el);
+              this.extras.push(hints);
+            }
           }
-          this.bindHudHooks(hud, battle, hints);
-          if (prevPaused) hud.setPaused(true);
+          this.bindHudHooks(hud, battle, hints, activeTutorial);
+          if (prevPaused && !activeTutorial) hud.setPaused(true);
           if (cur.scene === '1.2') {
             const markers = createCartMarkers(battle, this.deps.toScreen);
             layer.prepend(markers.el);
