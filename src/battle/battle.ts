@@ -26,6 +26,7 @@ export interface BattleController extends BattleApi {
   spawnWave(kinds: readonly SquadKind[], visible: Visible): boolean
   isSelected(id: number): boolean
   isPaused(): boolean
+  onPausedAction(listener: (action: 'move' | 'attack' | 'ability') => void): () => void
   finish(result: 'victory' | 'defeat'): void
 }
 
@@ -41,6 +42,7 @@ export function createBattle(emit: (event: GameEvent) => void, opts?: BattleOpti
   let selected = new Set<number>()
   const orders = new Map<number, Point>()
   const attacks = new Map<number, number>()
+  const pausedListeners = new Set<(action: 'move' | 'attack' | 'ability') => void>()
   let paused = false
   let ticks = 0
   let run = 0
@@ -55,6 +57,10 @@ export function createBattle(emit: (event: GameEvent) => void, opts?: BattleOpti
   let retryProgress: Progress | undefined
   let progress: Progress
   let visible: Visible = (x,z) => Math.abs(x) < 70 && Math.abs(z) < 50
+
+  function notifyPaused(action: 'move' | 'attack' | 'ability') {
+    for (const listener of pausedListeners) listener(action)
+  }
 
   function finish(type: 'victory' | 'defeat') {
     if (!active) return
@@ -75,7 +81,7 @@ export function createBattle(emit: (event: GameEvent) => void, opts?: BattleOpti
     for (const unit of units) {
       const target = attacks.get(unit.id)
       const goal = target === undefined ? orders.get(unit.id) :
-        units.find(u => u.id === target && u.mode !== 'dead')
+        units.find(u => u.id === target && u.mode !== 'dead' && u.mode !== 'flee')
       if (!goal) {
         if (attacks.delete(unit.id)) {
           unit.mode = 'idle'
@@ -97,9 +103,9 @@ export function createBattle(emit: (event: GameEvent) => void, opts?: BattleOpti
         unit.mode = 'idle'
         orders.delete(unit.id)
       } else {
-        unit.mode = 'move'
         unit.x += travel * dx / distance
         unit.z += travel * dz / distance
+        unit.mode = target !== undefined && distance - travel <= range + 1e-9 ? 'fight' : 'move'
       }
     }
     const lostCarts = combat(units, attacks, carts, cartTargets)
@@ -178,8 +184,16 @@ export function createBattle(emit: (event: GameEvent) => void, opts?: BattleOpti
     },
     isSelected: id => selected.has(id),
     isPaused: () => paused,
+    onPausedAction(listener) {
+      pausedListeners.add(listener)
+      return () => { pausedListeners.delete(listener) }
+    },
     attack(id) {
-      if (!active || paused || !units.some(u => u.id === id && u.side === 'enemy' && u.mode !== 'dead')) return false
+      if (!active || !units.some(u => u.id === id && u.side === 'enemy' && u.mode !== 'dead' && u.mode !== 'flee')) return false
+      if (paused) {
+        if (selected.size > 0) notifyPaused('attack')
+        return false
+      }
       let accepted = false
       for (const u of units) {
         if (!selected.has(u.id) || u.mode === 'dead' || u.mode === 'flee') continue
@@ -192,8 +206,12 @@ export function createBattle(emit: (event: GameEvent) => void, opts?: BattleOpti
       return accepted
     },
     moveTo({ x, z }) {
-      if (!active || paused || !Number.isFinite(x) || !Number.isFinite(z) ||
+      if (!active || !Number.isFinite(x) || !Number.isFinite(z) ||
         Math.max(Math.abs(x), Math.abs(z)) > MAP_HALF_SIZE) return false
+      if (paused) {
+        if (selected.size > 0) notifyPaused('move')
+        return false
+      }
       let accepted = false
       for (const unit of units) {
         if (unit.side !== 'khanate' || !selected.has(unit.id)) continue
@@ -207,7 +225,11 @@ export function createBattle(emit: (event: GameEvent) => void, opts?: BattleOpti
       return accepted
     },
     useAbility(name) {
-      if (!active || paused || !abilities) return false
+      if (!active || !abilities) return false
+      if (paused) {
+        notifyPaused('ability')
+        return false
+      }
       const result = abilities.use(name, units, selected)
       if (!result.ok) return false
       if (result.retreatOrders) {

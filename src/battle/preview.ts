@@ -1,4 +1,4 @@
-import type { CameraView, GameEvent, WorldApi } from '../core/types'
+import type { CameraView, GameEvent, Knowledge, WorldApi } from '../core/types'
 import type { BattleController } from './battle'
 import { bindControls } from './orders'
 import { BANNER, CARAVAN_END, MAP_HALF_SIZE } from './balance'
@@ -29,6 +29,20 @@ export function mountPreview(root: HTMLElement, battle: BattleController,
       [aria-pressed=true] b{outline:2px solid #ffd270;outline-offset:3px}
       button{font:inherit;border:1px solid #897a59;background:#162a34;color:#efc87f;padding:7px 14px;cursor:pointer}
       footer{font-size:14px;color:#ccd5d4;flex-wrap:wrap}
+      .preview-result{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;
+        padding:26px 40px;background:#101b22ed;border:1px solid #bc955a;color:#fff3d6;
+        box-shadow:0 5px 18px #080e152b;min-width:300px;max-width:min(92vw,520px);z-index:5}
+      .preview-result strong{display:block;color:#ffd481;font:600 14px system-ui;letter-spacing:.08em}
+      .preview-result p{font:19px Georgia,serif;margin:6px 0 4px}
+      .preview-result span{display:block;color:#e2d8c3;font:13px system-ui}
+      .preview-result button{display:block;margin:12px auto 0;color:#ffda79;border-color:#c39951}
+      .preview-alert{position:fixed;top:116px;left:50%;transform:translateX(-50%);padding:6px 14px;
+        border:1px solid #d86a5e;background:#3a191a;color:#ffd4cc;font:600 13px system-ui;
+        pointer-events:none;z-index:4}
+      .preview-pause-hint{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);padding:7px 16px;
+        border:1px solid #bc955a;background:#101b22ed;color:#ffda79;font:600 13px system-ui;
+        pointer-events:none;z-index:6}
+      .preview-result[hidden],.preview-result button[hidden],.preview-alert[hidden],.preview-pause-hint[hidden]{display:none}
     </style>
     <header><div><small>1465　 /　 Б4</small><h1>Қазақ хандығы</h1></div><output></output>
     <button type="button">Пауза</button></header>
@@ -70,6 +84,40 @@ export function mountPreview(root: HTMLElement, battle: BattleController,
   const controls = bindControls(canvas, battle, world)
   const defense = mountDefensePanel(root, battle, subscribe, () => controls.reset())
   const caravan = mountCaravanPanel(root, battle, subscribe, () => controls.reset({ x: -120, z: 0, distance: 120, yaw: 0 }), controls.focus)
+  const knowledgeName: Record<Knowledge, string> = { kui: 'Күй', shezhire: 'Шежіре', craft: 'Ремесло' }
+  const lostText: Record<Knowledge, string> = {
+    kui: 'Күй ұмытылды · Кюй забыт',
+    shezhire: 'Шежіре үзілді · Шежіре прервано',
+    craft: 'Қолөнер ұмытылды · Ремесло забыто',
+  }
+  const resultEl = document.createElement('aside')
+  resultEl.className = 'preview-result'
+  resultEl.hidden = true
+  resultEl.innerHTML = '<strong></strong><p lang="kk"></p><span lang="ru"></span><button type="button" hidden></button>'
+  const resultHeading = resultEl.querySelector('strong')!
+  const resultGoal = resultEl.querySelector('p')!
+  const resultSub = resultEl.querySelector('span')!
+  const resultAction = resultEl.querySelector('button')!
+  const alertEl = document.createElement('aside')
+  alertEl.className = 'preview-alert'
+  alertEl.hidden = true
+  const pauseHintEl = document.createElement('aside')
+  pauseHintEl.className = 'preview-pause-hint'
+  pauseHintEl.hidden = true
+  root.append(resultEl, alertEl, pauseHintEl)
+  let alertUntil = 0
+  let pauseHintUntil = 0
+  function showResult(title: string, kk: string, ru: string) {
+    resultHeading.textContent = title
+    resultGoal.textContent = kk
+    resultSub.textContent = ru
+    resultEl.hidden = false
+  }
+  battle.onPausedAction(() => {
+    pauseHintEl.textContent = 'Пауза · нажмите Пробел, чтобы продолжить'
+    pauseHintEl.hidden = false
+    pauseHintUntil = performance.now() + 1600
+  })
   battle.setVisibility((x,z) => {
     const dx = x - view.x, dz = z - view.z
     const c = Math.cos(view.yaw), s = Math.sin(view.yaw)
@@ -77,11 +125,50 @@ export function mountPreview(root: HTMLElement, battle: BattleController,
       && Math.abs(dx*s + dz*c) <= view.distance / 2
   })
   subscribe(event => {
+    if (event.type === 'cartLost') {
+      const cart = battle.carts().find(c => c.id === event.cartId)
+      if (!cart) return
+      alertEl.textContent = lostText[cart.carries]
+      alertEl.hidden = false
+      alertUntil = performance.now() + 6000
+      return
+    }
     if (!('scene' in event)) return
     const titles = { sceneStart: 'Сцена', victory: 'Победа', defeat: 'Поражение' }
     status.textContent = titles[event.type] + ' · ' + event.scene
-    if (event.type !== 'sceneStart') return
-    markers.splice(0).forEach(el => el.remove())
+    if (event.type === 'sceneStart') {
+      markers.splice(0).forEach(el => el.remove())
+      resultEl.hidden = true
+      alertEl.hidden = true
+      alertUntil = 0
+      pauseHintEl.hidden = true
+      pauseHintUntil = 0
+      return
+    }
+    if (event.type === 'defeat') {
+      const heading = event.scene === '1.1' ? '1457  ·  СЫҒАНАҚ'
+        : event.scene === '1.2' ? '1.2  ·  ҰЛЫ КӨШ'
+          : event.scene + '  ·  ПОРАЖЕНИЕ'
+      const note = event.scene === '1.2'
+        ? 'Битва ещё не окончена. Начните снова. При повторе у отрядов на 20% больше здоровья.'
+        : 'Битва ещё не окончена. При повторе у отрядов на 20% больше здоровья.'
+      showResult(heading, 'Шайқас әлі біткен жоқ. Қайта бастаңыз.', note)
+      resultAction.hidden = false
+      resultAction.textContent = 'Қайта бастау · Повторить'
+      resultAction.onclick = () => battle.retry()
+    } else if (event.scene === '1.1') {
+      showResult('1.1  ·  ЖЕҢІС', 'Халық аман қалды!', 'Оборона завершена. Люди успели уйти.')
+      resultAction.hidden = true
+    } else if (event.scene === '1.2') {
+      const saved = battle.caravan()?.saved ?? []
+      const names = saved.map(k => knowledgeName[k]).join(', ')
+      showResult('1.2  ·  ЖЕТІСУ', 'Керуен жетті!',
+        'Сохранено знаний: ' + saved.length + ' / 3' + (names ? ' — ' + names : ''))
+      resultAction.hidden = true
+    } else {
+      showResult(event.scene + '  ·  ЖЕҢІС', 'Жеңіс!', 'Сцена завершена.')
+      resultAction.hidden = true
+    }
   })
   if (import.meta.env.DEV) window.addEventListener('keydown', e => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
@@ -90,6 +177,15 @@ export function mountPreview(root: HTMLElement, battle: BattleController,
   })
 
   return (dt: number) => {
+    const now = performance.now()
+    if (alertUntil && now >= alertUntil) {
+      alertEl.hidden = true
+      alertUntil = 0
+    }
+    if (pauseHintUntil && (!battle.isPaused() || now >= pauseHintUntil)) {
+      pauseHintEl.hidden = true
+      pauseHintUntil = 0
+    }
     defense()
     caravan()
     controls.update(dt)

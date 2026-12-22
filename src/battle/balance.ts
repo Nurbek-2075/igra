@@ -23,8 +23,8 @@ export const REINFORCEMENT_FRONT = -64
 export const BANNER = { x: 0, z: 48, radius: 8 }
 export const RETRY_HP = 1.2
 export const REINFORCEMENTS = [
-  { at: 25, kinds: ['spear', 'batyr', 'batyr'] },
-  { at: 55, kinds: ['spear', 'spear', 'batyr'] },
+  { at: 25, kinds: ['batyr', 'batyr', 'batyr'] },
+  { at: 55, kinds: ['spear', 'batyr', 'batyr'] },
 ] as const
 
 /** Эпичный стартовый строй сцены 1.1: 5×30 (150) наших против 4×30 (120) врагов = 270 воинов. */

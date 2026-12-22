@@ -15,7 +15,7 @@ const CHARGE_INTERVAL = 150
 
 function nearest(unit: SquadState, units: readonly SquadState[]) {
   let target: SquadState | undefined
-  let best: number = stats[unit.kind].range
+  let best: number = stats[unit.kind].range + 1e-9
   for (const other of units) {
     if (other.side === unit.side || other.mode === 'dead') continue
     const d = distance(unit, other)

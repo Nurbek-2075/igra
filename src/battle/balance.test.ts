@@ -1,7 +1,44 @@
+import * as THREE from 'three'
 import { expect, it } from 'vitest'
-import type { GameEvent, Knowledge, Progress } from '../core/types'
+import type { CameraView, GameEvent, Knowledge, Progress } from '../core/types'
 import { createBattle } from './battle'
-import { BANNER } from './balance'
+import { BANNER, TICKS_PER_SECOND } from './balance'
+import type { Visible } from './enemyAI'
+
+const CARAVAN_START_VIEW: CameraView = { x: -126, z: 6, distance: 66, yaw: -0.35 }
+
+// Повторяет World.placeCamera() и проекцию из World.toScreen() без импорта src/world/.
+function cameraVisible(getView: () => CameraView, aspect = 16 / 9): Visible {
+  const camera = new THREE.PerspectiveCamera(42, aspect, 1, 3000)
+  const v = new THREE.Vector3()
+  let lastX = NaN
+  let lastZ = NaN
+  let lastDistance = NaN
+  let lastYaw = NaN
+  const updateCamera = () => {
+    const { x, z, distance, yaw } = getView()
+    if (x === lastX && z === lastZ && distance === lastDistance && yaw === lastYaw) return
+    lastX = x
+    lastZ = z
+    lastDistance = distance
+    lastYaw = yaw
+    const zoom = THREE.MathUtils.smoothstep(distance, 18, 220)
+    const pitch = THREE.MathUtils.lerp(0.2, 0.72, zoom)
+    const flat = Math.cos(pitch) * distance
+    camera.position.set(
+      x + Math.sin(yaw) * flat,
+      Math.max(Math.sin(pitch) * distance, 2.5),
+      z + Math.cos(yaw) * flat,
+    )
+    camera.lookAt(x, 0, z)
+    camera.updateMatrixWorld()
+  }
+  return (px, pz) => {
+    updateCamera()
+    v.set(px, 0, pz).project(camera)
+    return Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1 && v.z >= -1 && v.z <= 1
+  }
+}
 
 function progressFor(scene: Progress['scene'], overrides: Partial<Progress> = {}): Progress {
   return {
@@ -18,6 +55,8 @@ function progressFor(scene: Progress['scene'], overrides: Partial<Progress> = {}
 function run11(pace: number | null, retries = 0) {
   const events: GameEvent[] = []
   const b = createBattle(e => events.push(e))
+  const view: CameraView = { x: 0, z: 6, distance: 112, yaw: 0 }
+  b.setVisibility(cameraVisible(() => view))
   b.start('1.1', progressFor('1.1', { retries }))
   for (let s = 0; s < 140; s++) {
     if (pace !== null && s % pace === 0) {
@@ -39,31 +78,86 @@ function run11(pace: number | null, retries = 0) {
   return { result: 'timeout', b, events }
 }
 
-function run12(pace: number | null, startAt = 0) {
+interface WaveSpawnCheck {
+  wave: number
+  x: number
+  z: number
+  visibleAtSpawn: boolean
+  nearestTestedDist: number
+}
+
+function run12(pace: number | null, startAt = 0, retries = 0, followCamera = true, captureSpawns = false) {
   const events: GameEvent[] = []
+  const spawns: WaveSpawnCheck[] = []
   const b = createBattle(e => events.push(e))
-  b.start('1.2', progressFor('1.2'))
-  for (let s = 0; s < 125; s++) {
-    if (pace !== null && s >= startAt && s % pace === 0) {
+  let cam: CameraView = { ...CARAVAN_START_VIEW }
+  const isVisible = cameraVisible(() => cam)
+  const tested: { x: number; z: number; visible: boolean }[] = []
+  b.setVisibility(captureSpawns
+    ? (x, z) => {
+        const result = isVisible(x, z)
+        tested.push({ x, z, visible: result })
+        return result
+      }
+    : isVisible)
+  b.start('1.2', progressFor('1.2', { retries }))
+  const initialCartHp = b.carts().map(c => c.health)
+  const seenEnemies = new Set(b.squads().filter(u => u.side === 'enemy').map(u => u.id))
+  const stepSeconds = captureSpawns ? 1 / TICKS_PER_SECOND : 1
+  const totalSteps = captureSpawns ? 125 * TICKS_PER_SECOND : 125
+  for (let i = 0; i < totalSteps; i++) {
+    const atWholeSecond = !captureSpawns || i % TICKS_PER_SECOND === 0
+    if (atWholeSecond) {
+      const s = captureSpawns ? i / TICKS_PER_SECOND : i
       const moving = b.carts().filter(c => c.status === 'moving')
-      const threats = b.squads().filter(u => u.side === 'enemy' && u.mode !== 'dead' && u.mode !== 'flee')
-      const allies = b.squads().filter(u => u.side === 'khanate' && u.mode !== 'dead')
-      if (threats.length && moving.length) {
-        const dist = (e: typeof threats[number]) => Math.min(...moving.map(c => Math.hypot(e.x - c.x, e.z - c.z)))
-        const target = threats.reduce((best, cur) => dist(cur) < dist(best) ? cur : best)
-        b.select(allies.map(u => u.id))
-        b.attack(target.id)
-      } else if (moving.length) {
+      if (followCamera && pace !== null && s >= startAt && moving.length) {
         const avgX = moving.reduce((sum, c) => sum + c.x, 0) / moving.length
-        b.select(allies.map(u => u.id))
-        b.moveTo({ x: Math.min(180, avgX + 6), z: 0 })
+        cam = { x: avgX, z: 0, distance: 112, yaw: 0 }
+      }
+      if (pace !== null && s >= startAt && s % pace === 0) {
+        const threats = b.squads().filter(u => u.side === 'enemy' && u.mode !== 'dead' && u.mode !== 'flee')
+        const allies = b.squads().filter(u => u.side === 'khanate' && u.mode !== 'dead')
+        if (threats.length && moving.length) {
+          const dist = (e: typeof threats[number]) => Math.min(...moving.map(c => Math.hypot(e.x - c.x, e.z - c.z)))
+          const target = threats.reduce((best, cur) => dist(cur) < dist(best) ? cur : best)
+          b.select(allies.map(u => u.id))
+          b.attack(target.id)
+        } else if (moving.length) {
+          const avgX = moving.reduce((sum, c) => sum + c.x, 0) / moving.length
+          b.select(allies.map(u => u.id))
+          b.moveTo({ x: Math.min(180, avgX + 6), z: 0 })
+        }
       }
     }
-    b.update(1)
+    if (captureSpawns) tested.length = 0
+    b.update(stepSeconds)
+    if (captureSpawns) {
+      const wave = b.caravan()?.wave ?? 0
+      for (const u of b.squads()) {
+        if (u.side !== 'enemy' || seenEnemies.has(u.id)) continue
+        seenEnemies.add(u.id)
+        let nearestTestedDist = Infinity
+        let candidateVisible = isVisible(u.x, u.z)
+        for (const t of tested) {
+          const d = Math.hypot(u.x - t.x, u.z - t.z)
+          if (d < nearestTestedDist) {
+            nearestTestedDist = d
+            candidateVisible = t.visible
+          }
+        }
+        spawns.push({
+          wave,
+          x: u.x,
+          z: u.z,
+          visibleAtSpawn: candidateVisible || isVisible(u.x, u.z),
+          nearestTestedDist,
+        })
+      }
+    }
     const done = events.find(e => e.type === 'victory' || e.type === 'defeat')
-    if (done) return { result: done.type, b, events }
+    if (done) return { result: done.type, b, events, initialCartHp, spawns }
   }
-  return { result: 'timeout', b, events }
+  return { result: 'timeout', b, events, initialCartHp, spawns }
 }
 
 it('1.1: без приказов поражение, новичок (3 с) проходит с 1-й попытки, медленный (5 с) после повтора', () => {
@@ -88,6 +182,33 @@ it('1.2: без приказов теряются все повозки, поз�
   const savedCount = late.b.carts().filter(c => c.status === 'saved').length
   expect(savedCount).toBeGreaterThanOrEqual(1)
   expect(savedCount).toBeLessThanOrEqual(3)
+})
+
+it('1.2: повтор (retries = 1) даёт повозкам 360 HP (+20%) и помогает позднему сопровождению', () => {
+  const first = run12(1, 50, 0)
+  const retry = run12(1, 50, 1)
+  expect(first.initialCartHp).toEqual([300, 300, 300])
+  expect(retry.initialCartHp).toEqual([360, 360, 360])
+  expect(retry.result).toBe('victory')
+  const firstSaved = first.b.carts().filter(c => c.status === 'saved').length
+  const retrySaved = retry.b.carts().filter(c => c.status === 'saved').length
+  expect(retrySaved).toBeGreaterThanOrEqual(1)
+  expect(retrySaved).toBeGreaterThan(firstSaved)
+})
+
+it.each([
+  { label: 'статичная стартовая камера', followCamera: false },
+  { label: 'камера за караваном', followCamera: true },
+])('1.2: $label — все волны погони появляются вне фрустума камеры и бой сбалансирован', ({ followCamera }) => {
+  const run = run12(3, 0, 0, followCamera, true)
+  expect(run.result).toBe('victory')
+  expect(run.b.carts().filter(c => c.status === 'saved')).toHaveLength(3)
+  expect(run.b.caravan()?.wave).toBe(3)
+  expect(run.spawns).toHaveLength(4)
+  for (const spawn of run.spawns) {
+    expect(spawn.nearestTestedDist).toBeLessThan(1)
+    expect(spawn.visibleAtSpawn).toBe(false)
+  }
 })
 
 it.each([0, 3])('2.2: стычки проходятся с %i постройками и дают +1 союзный отряд', count => {

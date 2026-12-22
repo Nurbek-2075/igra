@@ -89,4 +89,86 @@ describe('Б1', () => {
       { type: 'defeat', scene: '1.1' },
     ])
   })
+
+  it('ближний отряд переходит в бой и бьёт в тот же шаг, когда догоняет движущегося врага в 1.2', () => {
+    const battle = createBattle(() => {}, { scale: 'classic' })
+    const progress: Progress = {
+      scene: '1.2', buildings: [], saved: [], peopleSaved: 0, skirmishesWon: 0, retries: 0,
+    }
+    battle.start('1.2', progress)
+    expect(battle.spawnWave(['spear'], () => false)).toBe(true)
+    const units = battle.squads()
+    const batyr = units.find(u => u.side === 'khanate' && u.kind === 'batyr')!
+    const enemy = units.find(u => u.side === 'enemy')!
+    const leadCart = battle.carts().reduce((a, b) => a.x > b.x ? a : b)
+    for (const u of units) {
+      if (u !== batyr && u !== enemy) Object.assign(u, { x: -180, z: -180 })
+    }
+    Object.assign(enemy, { x: leadCart.x + 20, z: leadCart.z })
+    // За шаг враг отойдёт на 0.2 м к обозу, батыр (0.433 м/шаг) точно закроет оставшиеся 0.3 м.
+    Object.assign(batyr, { x: enemy.x + 3.1, z: leadCart.z })
+    const hpBefore = enemy.health
+    battle.select([batyr.id])
+    expect(battle.attack(enemy.id)).toBe(true)
+    battle.update(1 / 30)
+    expect(batyr.mode).toBe('fight')
+    expect(batyr.targetId).toBe(enemy.id)
+    expect(enemy.health).toBeLessThan(hpBefore)
+  })
+
+  it('сбрасывает приказ атаки при бегстве цели и запрещает атаковать бегущего врага', () => {
+    const { battle } = setup()
+    const units = battle.squads()
+    const ally = units.find(u => u.side === 'khanate' && u.kind === 'batyr')!
+    const enemy = units.find(u => u.side === 'enemy')!
+    for (const u of units) {
+      if (u !== ally && u !== enemy) Object.assign(u, { x: -180, z: u.side === 'enemy' ? -180 : 180 })
+    }
+    Object.assign(ally, { x: 0, z: 0 })
+    Object.assign(enemy, { x: 20, z: 0 })
+    battle.select([ally.id])
+    expect(battle.attack(enemy.id)).toBe(true)
+    expect(ally.targetId).toBe(enemy.id)
+
+    enemy.mode = 'flee'
+    enemy.facing = Math.PI / 2
+    expect(battle.attack(enemy.id)).toBe(false)
+
+    battle.update(1 / 30)
+    expect(ally).toMatchObject({ mode: 'idle', targetId: null, x: 0, z: 0 })
+    expect(battle.attack(enemy.id)).toBe(false)
+  })
+
+  it('сигнализирует об отклонённых на паузе командах и корректно отписывает слушателя', () => {
+    const { battle, events } = setup()
+    const ally = battle.squads().find(u => u.side === 'khanate')!
+    const enemy = battle.squads().find(u => u.side === 'enemy')!
+    const actions: Array<'move' | 'attack' | 'ability'> = []
+    const unsubscribe = battle.onPausedAction(action => actions.push(action))
+    const eventsBefore = events.length
+
+    battle.setPaused(true)
+    expect(battle.moveTo({ x: 0, z: 0 })).toBe(false)
+    expect(battle.attack(enemy.id)).toBe(false)
+    expect(actions).toEqual([])
+    expect(battle.useAbility('uran')).toBe(false)
+    expect(actions).toEqual(['ability'])
+
+    battle.select([ally.id])
+    expect(battle.moveTo({ x: 0, z: 0 })).toBe(false)
+    expect(battle.attack(enemy.id)).toBe(false)
+    expect(battle.moveTo({ x: 999, z: 0 })).toBe(false)
+    expect(battle.attack(999)).toBe(false)
+    enemy.mode = 'flee'
+    expect(battle.attack(enemy.id)).toBe(false)
+    enemy.mode = 'idle'
+    expect(actions).toEqual(['ability', 'move', 'attack'])
+    expect(events).toHaveLength(eventsBefore)
+
+    unsubscribe()
+    expect(battle.moveTo({ x: 0, z: 0 })).toBe(false)
+    expect(battle.attack(enemy.id)).toBe(false)
+    expect(battle.useAbility('uran')).toBe(false)
+    expect(actions).toEqual(['ability', 'move', 'attack'])
+  })
 })

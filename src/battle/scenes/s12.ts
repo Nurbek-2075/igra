@@ -1,7 +1,7 @@
 import type { CartState, Knowledge, SquadState } from '../../core/types'
 import {
   CARAVAN_END, CARAVAN_KNOWLEDGE, CARAVAN_START, CART_GAP, CART_HP, CART_SPEED,
-  PURSUIT_MIN_DISTANCE, PURSUIT_WAVES, TICKS_PER_SECOND,
+  PURSUIT_MIN_DISTANCE, PURSUIT_WAVES, RETRY_HP, TICKS_PER_SECOND,
 } from '../balance'
 import { spawnWave, type Visible } from '../enemyAI'
 
@@ -21,7 +21,7 @@ export function createCaravan(retries: number) {
     x: CARAVAN_START + (CARAVAN_KNOWLEDGE.length - 1 - i) * CART_GAP,
     z: 0,
     facing: Math.PI / 2,
-    health: CART_HP,
+    health: Math.round(CART_HP * (retries > 0 ? RETRY_HP : 1)),
     status: 'moving',
   }))
   const state: Caravan = {

@@ -12,7 +12,8 @@ function setup() {
 it('радиус 8 м и 20 последовательных приказов', () => {
   const b = setup()
   const u = b.squads()[0]
-  // Свободный коридор для проверки движения без перехвата противником.
+  // Свободный коридор для проверки движения без перехвата противником и подкреплениями.
+  b.setVisibility(() => true)
   for (const enemy of b.squads().filter(u => u.side === 'enemy')) enemy.mode = 'dead'
   expect(issueOrder(b, { x: u.x + 8, z: u.z })).toBe('select')
   for (let i = 0; i < 20; i++) {
@@ -61,14 +62,20 @@ it('выбор и атака по видимому центру строя не 
 
 it('группа, пауза, сброс и защита от выбора врага', () => {
   const b = setup()
+  const pausedActions: Array<'move' | 'attack' | 'ability'> = []
+  b.onPausedAction(action => pausedActions.push(action))
   selectByKey(b, 'KeyA')
   expect(b.squads().filter(u => b.isSelected(u.id))).toHaveLength(3)
+  const enemy = b.squads().find(u => u.side === 'enemy')!
   b.setPaused(true)
   expect(issueOrder(b, { x: 0, z: 0 })).toBeNull()
+  expect(issueOrder(b, enemy)).toBeNull()
+  expect(pausedActions).toEqual(['move', 'attack'])
   b.setPaused(false)
   b.select([4])
   expect(b.isSelected(4)).toBe(false)
   expect(issueOrder(b, { x: 0, z: 0 })).toBeNull()
+  expect(pausedActions).toEqual(['move', 'attack'])
 })
 
 it('камера учитывает поворот, ограничивает центр и масштаб', () => {

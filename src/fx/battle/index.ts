@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import type { GameEvent, SquadState, WorldApi } from '../../core/types';
-import { Arrows, ARROW_POOL, ARROWS_PER_VOLLEY } from './arrows';
-import { Dust, DUST_POOL } from './dust';
-import { Sparks, SPARK_POOL, SPARKS_PER_HIT } from './sparks';
+import { Arrows } from './arrows';
+import { Dust } from './dust';
+import { Sparks } from './sparks';
 
 export { Arrows, ARROW_POOL, ARROWS_PER_VOLLEY } from './arrows';
 export { Dust, DUST_POOL } from './dust';

@@ -74,8 +74,25 @@ export function createField(root: HTMLElement, canvas: HTMLCanvasElement, battle
   const caravanPanel = root.querySelector<HTMLElement>('#caravan')!
   const panel = root.querySelector<HTMLElement>('#defense')!
   panel.hidden = true
+  const pauseHint = document.createElement('aside')
+  pauseHint.id = 'battle-pause-hint'
+  pauseHint.hidden = true
+  pauseHint.style.cssText =
+    'position:fixed;top:132px;left:50%;transform:translateX(-50%);padding:7px 16px;' +
+    'background:rgba(14,12,10,.86);border:1px solid #bc955a;color:#ffda79;' +
+    'box-shadow:0 5px 18px #080e152b;font:600 13px "Khan Sans",system-ui;' +
+    'letter-spacing:.04em;white-space:nowrap;text-align:center;pointer-events:none;z-index:6'
+  pauseHint.textContent = 'Үзіліс · Снимите паузу (Пробел)'
+
+  root.append(pauseHint)
+  let unsubPause: (() => void) | null = null
+  let hintUntil = 0
 
   function end() {
+    unsubPause?.()
+    unsubPause = null
+    pauseHint.hidden = true
+    hintUntil = 0
     controls?.dispose()
     controls = null
     for (const ring of [...rings, marker, rally]) ring.hide()
@@ -93,6 +110,10 @@ export function createField(root: HTMLElement, canvas: HTMLCanvasElement, battle
         start: startView(scene),
         min: MIN_DISTANCE, max: MAX_DISTANCE,
       })
+      unsubPause = battle.onPausedAction(() => {
+        pauseHint.hidden = false
+        hintUntil = performance.now() + 1600
+      })
       for (const tell of panels) tell({ type: 'sceneStart', scene })
       // Приказ отходить появится через 90 секунд.
       panel.hidden = true
@@ -107,6 +128,10 @@ export function createField(root: HTMLElement, canvas: HTMLCanvasElement, battle
     mark: () => controls?.mark() ?? null,
     update(dt: number) {
       if (!controls) return
+      if (hintUntil && (!battle.isPaused() || performance.now() >= hintUntil)) {
+        pauseHint.hidden = true
+        hintUntil = 0
+      }
       defense()
       caravan()
       if (battle.defense()?.retreat) {

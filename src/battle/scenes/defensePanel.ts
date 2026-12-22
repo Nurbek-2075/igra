@@ -52,7 +52,6 @@ export function mountDefensePanel(root: HTMLElement, battle: BattleController,
       #defense button:hover:enabled{border-color:#ffda79;background:#3a2e1b}
       #defense button:disabled{opacity:.55;cursor:default}
       #defense button[hidden]{display:none}
-      #defense.result{top:50%;transform:translate(-50%,-50%);padding:26px 40px;pointer-events:auto}
     </style>
     <strong></strong><p lang="kk"></p><span lang="ru"></span><button hidden></button>`
   root.append(panel)
@@ -61,7 +60,7 @@ export function mountDefensePanel(root: HTMLElement, battle: BattleController,
   const sub = panel.querySelector('span')!
   const action = panel.querySelector('button')!
   const sound = prepareHorn()
-  let last = '', retreat = false, ended = false
+  let last = '', retreat = false
   function show(title: string, kk: string, ru: string) {
     heading.textContent = title
     goal.textContent = kk
@@ -73,34 +72,18 @@ export function mountDefensePanel(root: HTMLElement, battle: BattleController,
     action.blur()
   }
   subscribe(event => {
-    if (!('scene' in event)) return
-    if (event.scene !== '1.1') {
-      if (event.type === 'sceneStart') panel.hidden = true
-      return
-    }
-    ended = event.type !== 'sceneStart'
-    panel.classList.toggle('result', ended)
+    if (event.type !== 'sceneStart') return
+    panel.hidden = event.scene !== '1.1'
+    if (event.scene !== '1.1') return
     last = ''
     retreat = false
     action.hidden = true
     action.disabled = false
-    if (event.type === 'sceneStart') {
-      reset()
-      return
-    }
-    if (event.type === 'defeat') {
-      show('1457  ·  СЫҒАНАҚ', 'Шайқас әлі біткен жоқ. Қайта бастаңыз.',
-        'Битва ещё не окончена. При повторе у отрядов на 20% больше здоровья.')
-      action.hidden = false
-      action.textContent = 'Қайта бастау · Повторить'
-      action.onclick = () => battle.retry()
-    } else {
-      show('1.1  ·  ЖЕҢІС', 'Халық аман қалды!', 'Оборона завершена. Люди успели уйти.')
-    }
+    reset()
   })
   return () => {
     const state = battle.defense()
-    if (!state || ended) return
+    if (!state) return
     if (state.retreat) {
       if (!retreat) {
         retreat = true

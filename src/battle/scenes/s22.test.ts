@@ -78,6 +78,53 @@ describe('arrangeLine', () => {
     expect(enemies.every(u => u.z === -28 && u.facing === 0)).toBe(true)
     expect(enemies[0].health).toBe(Math.round(stats.spear.hp * SOLDIERS * 0.7))
   })
+
+  it.each([
+    [5, 3, 2],
+    [6, 3, 3],
+    [7, 4, 3],
+    [8, 4, 4],
+  ])('раскладывает %i отрядов в 2 симметричных ряда (%i + %i) для обеих сторон', (count, frontCount, backCount) => {
+    const kinds = Array.from({ length: count }, (_, i) => (['archer', 'spear', 'batyr'] as const)[i % 3])
+    for (const [side, baseZ, rowDir, facing] of [
+      ['khanate', 32, 1, Math.PI],
+      ['enemy', -34, -1, 0],
+    ] as const) {
+      const units = arrangeLine(kinds, side, baseZ, 10)
+      const front = units.filter(u => u.z === baseZ)
+      const back = units.filter(u => u.z === baseZ + 16 * rowDir)
+
+      expect(units).toHaveLength(count)
+      expect(units.map(u => u.id)).toEqual(Array.from({ length: count }, (_, i) => 10 + i))
+      expect(units.every(u => u.facing === facing)).toBe(true)
+      expect(front).toHaveLength(frontCount)
+      expect(back).toHaveLength(backCount)
+      expect(units.slice(0, frontCount)).toEqual(front)
+      expect(units.slice(frontCount)).toEqual(back)
+
+      for (const row of [front, back]) {
+        const xs = row.map(u => u.x)
+        expect(xs).toEqual([...xs].reverse().map(x => (x === 0 ? 0 : -x)))
+        for (let i = 1; i < xs.length; i++) {
+          expect(xs[i] - xs[i - 1]).toBeGreaterThanOrEqual(22)
+        }
+      }
+
+      expect(Math.abs(back[0].z - front[0].z)).toBeGreaterThanOrEqual(16)
+      const allXs = units.map(u => u.x)
+      expect(Math.max(...allXs) - Math.min(...allXs)).toBeLessThanOrEqual(66)
+    }
+  })
+
+  it('оставляет 1–4 отряда в одном ряду без смещения по z (включая z = 0)', () => {
+    for (const count of [1, 2, 3, 4]) {
+      const kinds = Array.from({ length: count }, () => 'spear' as const)
+      const allies = arrangeLine(kinds, 'khanate', 0, 1)
+      const enemies = arrangeLine(kinds, 'enemy', 0, 1)
+      expect(allies.every(u => Object.is(u.z, 0))).toBe(true)
+      expect(enemies.every(u => Object.is(u.z, 0))).toBe(true)
+    }
+  })
 })
 
 describe('createSkirmish', () => {

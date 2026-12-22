@@ -114,12 +114,21 @@ it('гибель всех трёх повозок шлёт cartLost перед �
     expect(b.retry()).toBe(true)
     expect(b.squads().map(u => u.health)).toEqual([960, 1680, 1440])
     expect(b.carts().map(c => [c.id, c.health, c.status])).toEqual([
-      [1, 300, 'moving'],
-      [2, 300, 'moving'],
-      [3, 300, 'moving'],
+      [1, 360, 'moving'],
+      [2, 360, 'moving'],
+      [3, 360, 'moving'],
     ])
     expect(b.retry()).toBe(false)
   }
+})
+
+it('старт с retries > 0 сразу даёт повозкам +20% HP', () => {
+  const { b } = setup(1)
+  expect(b.carts().map(c => [c.id, c.health, c.status])).toEqual([
+    [1, 360, 'moving'],
+    [2, 360, 'moving'],
+    [3, 360, 'moving'],
+  ])
 })
 
 it.each<[number[], Knowledge[]]>([

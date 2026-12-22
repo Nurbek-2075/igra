@@ -114,3 +114,18 @@ it('воспроизводит бой с бегством при разной ч
   }
   expect(run(30)).toEqual(run(144))
 })
+
+it('свободный ближний отряд реагирует на врага на точной границе 3 м в первый шаг', () => {
+  for (const offset of [
+    { x: 3, z: 0 },
+    { x: 3 / Math.SQRT2, z: 3 / Math.SQRT2 },
+    { x: 3 * Math.SQRT1_2, z: 3 * Math.SQRT1_2 },
+  ]) {
+    const { battle, a, b } = setup('spear', 'spear', 3)
+    Object.assign(b, offset)
+    const hpBefore = b.health
+    battle.update(1 / 30)
+    expect(a).toMatchObject({ mode: 'fight', targetId: b.id })
+    expect(b.health).toBeLessThan(hpBefore)
+  }
+})

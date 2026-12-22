@@ -10,6 +10,8 @@ const BUILDING_SQUAD: Record<Building, SquadKind> = {
 }
 
 const LINE_SPACING = 22
+const MAX_ROW_SQUADS = 4
+const ROW_DEPTH = 16
 const MAX_ARMY_SQUADS = 8
 const REINFORCEMENT_X_LIMIT = 180
 const REINFORCEMENT_Z_OFFSET = 12
@@ -41,9 +43,17 @@ export function arrangeLine(
   firstId: number,
   allyHp = 1,
 ): SquadState[] {
+  const twoRows = kinds.length > MAX_ROW_SQUADS
+  const frontCount = twoRows ? Math.ceil(kinds.length / 2) : kinds.length
+  const backCount = kinds.length - frontCount
+  const rowDir = side === 'khanate' ? 1 : -1
   return kinds.map((kind, i) => {
-    const x = (i - (kinds.length - 1) / 2) * LINE_SPACING
-    const squad = makeSquad(firstId + i, kind, side, x, z)
+    const row = i < frontCount ? 0 : 1
+    const col = row === 0 ? i : i - frontCount
+    const rowLen = row === 0 ? frontCount : backCount
+    const x = (col - (rowLen - 1) / 2) * LINE_SPACING
+    const rowZ = row === 0 ? z : z + ROW_DEPTH * rowDir
+    const squad = makeSquad(firstId + i, kind, side, x, rowZ)
     if (side === 'khanate') squad.health *= allyHp
     return squad
   })
