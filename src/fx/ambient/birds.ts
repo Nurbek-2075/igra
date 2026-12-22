@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { seededRandom } from '../../world/noise';
+import { postUniforms, withPost } from '../../world/post';
 import { shared } from '../../world/shared';
 
 /** Стая в небе акта 2. Кружит над полем, машет крыльями вразнобой. */
@@ -14,7 +15,7 @@ export function createBirds(count = 26): THREE.Mesh {
   g.instanceCount = count;
   const material = new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
-    uniforms: { uTime: shared.uTime },
+    uniforms: { uTime: shared.uTime, ...postUniforms() },
     vertexShader: /* glsl */ `
       uniform float uTime;
       attribute vec4 aSeed;
@@ -30,7 +31,7 @@ export function createBirds(count = 26): THREE.Mesh {
         p.y += abs(p.x) * (beat * 0.55 + 0.12);
         gl_Position = projectionMatrix * viewMatrix * vec4(c + right * p.x + vec3(0.0, p.y, 0.0) + fwd * p.z, 1.0);
       }`,
-    fragmentShader: 'void main() { gl_FragColor = vec4(0.17, 0.15, 0.15, 1.0); }',
+    fragmentShader: withPost('void main() { gl_FragColor = vec4(0.17, 0.15, 0.15, 1.0); }'),
   });
   const mesh = new THREE.Mesh(g, material);
   mesh.name = 'birds';

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { MOODS } from './light';
+import { postUniforms, withPost } from './post';
 import { shared } from './shared';
 
 /** Купол неба: тяжёлые тучи в акте 1, рассвет с подсвеченными облаками в акте 2. */
@@ -16,6 +17,7 @@ export class Sky {
       uSun: { value: new THREE.Color() },
       uSunDir: { value: new THREE.Vector3() },
       uNoise: { value: noise },
+      ...postUniforms(),
     };
     const material = new THREE.ShaderMaterial({
       side: THREE.BackSide,
@@ -28,7 +30,7 @@ export class Sky {
           vDir = position;
           gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
         }`,
-      fragmentShader: /* glsl */ `
+      fragmentShader: withPost(/* glsl */ `
         uniform vec3 uTop, uHorizon, uSun, uSunDir;
         uniform float uTime, uAct;
         uniform sampler2D uNoise;
@@ -54,12 +56,12 @@ export class Sky {
           vec3 act1 = mix(uHorizon, storm, smoothstep(0.24, 0.62, d.y));
 
           // Акт 2: редкие облака, край к солнцу светится.
-          float cover = smoothstep(0.52, 0.72, n) * smoothstep(0.03, 0.2, d.y);
+          float cover = smoothstep(0.46, 0.7, n) * smoothstep(0.03, 0.2, d.y);
           float lit = texture2D(uNoise, uv * 0.055 + uSunDir.xz * 0.02 + vec2(drift, 0.0)).r;
           vec3 cloud = mix(uHorizon * vec3(0.86, 0.82, 0.88), vec3(1.0, 0.89, 0.74), clamp((n - lit) * 3.6 + 0.6, 0.0, 1.0));
           vec3 act2 = mix(c, cloud, cover * 0.88);
           gl_FragColor = vec4(mix(act1, act2, uAct), 1.0);
-        }`,
+        }`),
     });
     this.mesh = new THREE.Mesh(new THREE.SphereGeometry(1300, 40, 24), material);
     this.mesh.name = 'sky';

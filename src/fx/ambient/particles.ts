@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { seededRandom } from '../../world/noise';
+import { postUniforms, withPost } from '../../world/post';
 import { shared } from '../../world/shared';
 
 export interface Emitter {
@@ -85,11 +86,11 @@ export class Particles {
       depthWrite: false,
       blending: k.blending,
       uniforms: {
-        uTime: shared.uTime, uWind: shared.uWind, uAct: shared.uAct, uNoise: { value: noise },
+        uTime: shared.uTime, uWind: shared.uWind, uAct: shared.uAct, uNoise: { value: noise }, ...postUniforms(),
         ...Object.fromEntries(Object.entries(k.uniforms).map(([key, value]) => [key, { value }])),
       },
       vertexShader: VERTEX,
-      fragmentShader: `${NOISE_PARS}\nvoid main() {\n${k.fragment}\n}`,
+      fragmentShader: withPost(`${NOISE_PARS}\nvoid main() {\n${k.fragment}\n}`, k.blending === THREE.AdditiveBlending ? 2.6 : 1),
     });
   }
 

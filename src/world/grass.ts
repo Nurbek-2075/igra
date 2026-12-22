@@ -102,9 +102,18 @@ export class Grass {
           transformed += vec3(root.x, groundY, root.y);
 
           vec3 base = steppeColor(root, mk.b, uNoise, uAct);
+          // Степь неровного цвета: сухие жёлтые и сочные зелёные пятна.
+          float patchN = texture2D(uNoise, root * 0.0045 + 0.37).r;
+          base = mix(base, base * vec3(1.16, 1.04, 0.64), smoothstep(0.55, 0.8, patchN) * 0.55);
+          base = mix(base, base * vec3(0.84, 1.07, 0.8), smoothstep(0.42, 0.18, patchN) * 0.45);
           // Ковыль: светлые верхушки, ярче на гребне волны.
           vec3 feather = mix(base * 1.32, mix(${glsl(0xa8a68a)}, ${glsl(0xe6cf94)}, uAct), 0.34 * (1.0 - mk.b));
-          vGrass = mix(base * 0.8, feather, aTip * (0.4 + wave * 0.75));`,
+          vGrass = mix(base * 0.8, feather, aTip * (0.4 + wave * 0.75));
+          // Тюльпаны и маки на верхушках редких кустиков, полянами. Только в ближнем слое.
+          float meadow = smoothstep(0.52, 0.74, texture2D(uNoise, root * 0.013 + 0.71).g) * mk.r * (1.0 - mk.b);
+          float flower = ${hole === 0 ? '1.0' : '0.0'} * step(aOffset.w, 0.1 * meadow) * smoothstep(0.55, 1.0, aTip);
+          vec3 petal = aOffset.z < 0.45 ? ${glsl(0xc8281c)} : (aOffset.z < 0.8 ? ${glsl(0xe8b820)} : ${glsl(0xeee6d6)});
+          vGrass = mix(vGrass, petal * mix(0.7, 1.0, uAct), flower);`,
         );
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vGrass;')

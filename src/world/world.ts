@@ -17,6 +17,7 @@ import { Grass } from './grass';
 import { FIELD_HALF, heightAt } from './height';
 import { Light } from './light';
 import { createNoiseTexture } from './noise';
+import { Post } from './post';
 import { applyQuality, QualityGuard } from './quality';
 import { createRiver } from './river';
 import { shared } from './shared';
@@ -66,6 +67,8 @@ export class World implements WorldApi {
   private readonly campSmoke: Particles;
   private readonly campFires: Fires;
   private readonly quality = new QualityGuard();
+  /** Свечение, цветокоррекция и виньетка. */
+  private readonly post: Post;
   private flight: { path: CameraFlight; done: () => void } | null = null;
   /** Скорость пролёта: пока открыто вступление, камера почти стоит в его начале. */
   private flightPace = 1;
@@ -86,6 +89,7 @@ export class World implements WorldApi {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.post = new Post(this.renderer, this.scene, this.camera);
 
     const noise = createNoiseTexture();
     this.light = new Light(this.scene);
@@ -296,7 +300,7 @@ export class World implements WorldApi {
     if (this.army) this.updateModels(armyDt, this.army);
     this.light.follow(this.focus, this.flight ? Math.max(40, this.camera.position.distanceTo(this.focus)) : this.view.distance);
     this.sky.mesh.position.copy(this.camera.position);
-    this.renderer.render(this.scene, this.camera);
+    this.post.render(this.scene, this.camera, this.quality.level);
   }
 
   private updateModels(dt: number, army: Army): void {

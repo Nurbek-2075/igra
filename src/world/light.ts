@@ -41,8 +41,8 @@ export const MOODS: Record<1 | 2, Mood> = {
     ambient: 1.35,
     top: 0x4b82c0,
     horizon: 0xc2cfdc,
-    fogNear: 170,
-    fogFar: 1150,
+    fogNear: 150,
+    fogFar: 980,
     exposure: 1.04,
   },
 };

@@ -103,5 +103,32 @@ export function createFlora(): THREE.Group {
     }
     add(createRockGeometry(seed), rockMaterial, rocks, true, 0.5);
   }
+
+  // Мелкие камни россыпью по краю поля.
+  const pebbles: Spot[] = [];
+  for (let i = 0; i < 12000 && pebbles.length < 260; i++) {
+    const x = (random() - 0.5) * 540;
+    const z = (random() - 0.5) * 540;
+    const e = edgeDistance(x, z);
+    if (e < BATTLE_CLEAR || e > 265 || nearCamp(x, z) || riverDistance(x, z) < 9 || noise2(x * 0.04, z * 0.04, 91) < 0.15) continue;
+    const l = 0.75 + random() * 0.35;
+    const big = 0.14 + random() ** 2 * 0.4;
+    pebbles.push({ x, y: heightAt(x, z) - big * 0.2, z, scale: big, tint: new THREE.Color(l, l * 0.97, l * 0.92) });
+  }
+  add(createRockGeometry(41), rockMaterial, pebbles, false, 0.6);
+
+  // Кусты таволги и караганы на краю степи. Дорога каравана (z около 0) остаётся чистой.
+  const bushes: Spot[] = [];
+  for (let i = 0; i < 12000 && bushes.length < 190; i++) {
+    const x = (random() - 0.5) * 520;
+    const z = (random() - 0.5) * 520;
+    const e = edgeDistance(x, z);
+    if (e < BATTLE_CLEAR + 4 || e > 235 || nearCamp(x, z) || riverDistance(x, z) < 13 || Math.abs(z) < 16) continue;
+    if (noise2(x * 0.02, z * 0.02, 97) < 0.2) continue;
+    const dry = random();
+    const tint = new THREE.Color().lerpColors(new THREE.Color(0x6f8a4a), new THREE.Color(0xb49a5a), dry * dry);
+    bushes.push({ x, y: heightAt(x, z) - 0.25, z, scale: 1.1 + random() * 1.3, tint });
+  }
+  add(createCrownGeometry(60, 0.55), crown, bushes, true, 0.1);
   return group;
 }
