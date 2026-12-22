@@ -149,7 +149,7 @@ export class Fires {
     this.group.add(...this.parts.map((p) => p.group));
   }
 
-  light(x: number, y: number, z: number, power: number): void {
+  light(x: number, y: number, z: number, power: number): Emitter[] {
     const at = (h: number) => new THREE.Vector3(x, y + h, z);
     const e: Emitter[] = [
       { position: at(1.2 * power), rise: 17 * power, size: 1.9 * power },
@@ -159,10 +159,18 @@ export class Fires {
     ];
     e.forEach((x2, i) => this.parts[i].add(x2));
     this.lit.push(e);
+    return e;
+  }
+
+  /** Гасит один костёр: то, что вернул light(). */
+  remove(fire: Emitter[]): void {
+    const i = this.lit.indexOf(fire);
+    if (i < 0) return;
+    this.lit.splice(i, 1);
+    fire.forEach((x, part) => this.parts[part].remove(x));
   }
 
   clear(): void {
-    for (const e of this.lit) e.forEach((x, i) => this.parts[i].remove(x));
-    this.lit.length = 0;
+    for (const e of [...this.lit]) this.remove(e);
   }
 }

@@ -26,7 +26,7 @@ const CLOTHES = [0xe4dac2, 0xd9cdb2, 0xc08a3c, 0x8a2f28, 0x2f5f96, 0x8a7a58, 0x6
 /** Ставка ханов: видна только в акте 2. */
 export class Camp {
   readonly group = new THREE.Group();
-  private readonly built = new Map<Building, { group: THREE.Group; age: number }>();
+  private readonly built = new Map<Building, { group: THREE.Group; age: number; putOut?: () => void }>();
   private readonly pennants = new Pennants(20);
   private readonly people: Crowd;
   private readonly horses: Crowd;
@@ -70,21 +70,36 @@ export class Camp {
     if (this.built.has(building)) return;
     const { x, z } = PLACES[building];
     const group = new THREE.Group();
+    let putOut: (() => void) | undefined;
     group.position.set(x, heightAt(x, z), z);
     if (building === 'yurt') {
       const yurt = createYurt(FELT.indigo);
       yurt.rotation.y = -0.9;
       yurt.scale.setScalar(1.35);
       group.add(yurt);
-      this.smoke.add({ position: v(x, heightAt(x, z) + (YURT.top + 0.2) * 1.35, z), rise: 9, size: 1.2 });
+      const smoke = this.smoke.add({ position: v(x, heightAt(x, z) + (YURT.top + 0.2) * 1.35, z), rise: 9, size: 1.2 });
+      putOut = () => this.smoke.remove(smoke);
     } else if (building === 'corral') {
       group.add(this.fence());
     } else {
       group.add(this.racks());
-      this.fires.light(x, heightAt(x, z), z - 1, 0.55);
+      const fire = this.fires.light(x, heightAt(x, z), z - 1, 0.55);
+      putOut = () => this.fires.remove(fire);
     }
     this.group.add(group);
-    this.built.set(building, { group, age: 0 });
+    this.built.set(building, { group, age: 0, putOut });
+  }
+
+  /** Стоят ровно эти постройки. Новая игра присылает пустой список. */
+  setBuildings(buildings: readonly Building[]): void {
+    for (const [name, b] of this.built) {
+      if (buildings.includes(name)) continue;
+      this.group.remove(b.group);
+      b.group.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
+      b.putOut?.();
+      this.built.delete(name);
+    }
+    for (const b of buildings) this.show(b);
   }
 
   setScene(scene: SceneId): void {
