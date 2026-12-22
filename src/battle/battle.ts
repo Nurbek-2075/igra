@@ -1,6 +1,7 @@
 import type { BattleApi, GameEvent, SceneId, SquadState } from '../core/types'
 import { stats, TICKS_PER_SECOND } from './balance'
 import { openingSquads } from './scenes'
+import { createCombat } from './combat'
 
 interface Point { x: number; z: number }
 
@@ -17,11 +18,12 @@ export function createBattle(emit: (event: GameEvent) => void): BattleController
   const orders = new Map<number, Point>()
   let paused = false
   let ticks = 0
+  let combat = createCombat()
 
   function step() {
     for (const unit of units) {
       const goal = orders.get(unit.id)
-      if (!goal) continue
+      if (!goal || unit.mode !== 'move') continue
       const dx = goal.x - unit.x
       const dz = goal.z - unit.z
       const distance = Math.hypot(dx, dz)
@@ -37,12 +39,17 @@ export function createBattle(emit: (event: GameEvent) => void): BattleController
         unit.z += travel * dz / distance
       }
     }
+    combat(units)
+    for (const unit of units) {
+      if (unit.mode !== 'move') orders.delete(unit.id)
+    }
   }
 
   return {
     start(scene, _progress) {
       active = scene
       units = openingSquads()
+      combat = createCombat()
       selected.clear()
       orders.clear()
       paused = false
@@ -58,6 +65,8 @@ export function createBattle(emit: (event: GameEvent) => void): BattleController
       if (!active || paused || !Number.isFinite(x) || !Number.isFinite(z)) return
       for (const unit of units) {
         if (unit.side !== 'khanate' || !selected.has(unit.id)) continue
+        if (unit.mode === 'dead' || unit.mode === 'flee') continue
+        unit.targetId = null
         orders.set(unit.id, { x, z })
         unit.mode = 'move'
       }

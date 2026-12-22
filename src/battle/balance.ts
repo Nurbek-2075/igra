@@ -2,6 +2,14 @@ export const TICKS_PER_SECOND = 30
 export const SOLDIERS = 20
 export const MAX_MORALE = 100
 export const ENEMY_HP = 0.7
+export const ADVANTAGE = 1.4
+export const strongAgainst = { archer: 'spear', spear: 'batyr', batyr: 'archer' } as const
+export const MORALE_LOSS_PER_PERCENT = 1.5
+export const RECOVERY_PER_SECOND = 2
+export const FLEE_TICKS = 10 * TICKS_PER_SECOND
+export const RALLY_MORALE = 40
+export const TARGET_INTERVAL = TICKS_PER_SECOND
+export const MAP_HALF_SIZE = 200
 
 export const stats = {
   archer: { hp: 40, speed: 14, damage: 3, range: 50 },

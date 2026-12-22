@@ -1,7 +1,7 @@
 import type { GameEvent } from '../core/types'
 import type { createBattle } from './battle'
 
-// Временный стенд Б1 без зависимостей от мира и сюжетного интерфейса.
+// Временный стенд без зависимостей от мира и сюжетного интерфейса.
 export function mountPreview(
   root: HTMLElement,
   battle: ReturnType<typeof createBattle>,
@@ -26,37 +26,34 @@ export function mountPreview(
       [data-enemy=false]{pointer-events:auto;cursor:pointer}
       footer{font-size:14px;color:#ccd5d4}
     </style>
-    <header><div><small>1465　 /　 Б1</small><h1>Қазақ хандығы</h1></div><output></output></header>
+    <header><div><small>1465　 /　 Б2</small><h1>Қазақ хандығы</h1></div><output></output></header>
     <section></section>
     <footer><span>Выберите голубой отряд и щёлкните по полю</span><span>V победа　 L поражение　 F5 заново</span></footer>`
   const field = root.querySelector('section')!
   const status = root.querySelector('output')!
   const labels = { archer: 'Садақшылар', spear: 'Найзагерлер', batyr: 'Батырлар' }
   let selected = 0
-  let dirty = true
+  const modes = { idle: 'Строй', fight: 'Бой', move: 'Марш', flee: 'Бегство', dead: 'Разбит' }
   subscribe(event => {
     if (!('scene' in event)) return
     const titles = { sceneStart: 'Сцена', victory: 'Победа', defeat: 'Поражение' }
     status.textContent = titles[event.type] + ' · ' + event.scene
     if (event.type !== 'sceneStart') return
     selected = 0
-    dirty = true
     field.replaceChildren(...battle.squads().map(unit => {
       const marker = document.createElement('div')
       marker.dataset.enemy = String(unit.side === 'enemy')
-      marker.innerHTML = '<b>' + unit.id + '</b>' + labels[unit.kind] + ' · ' + unit.alive
+      marker.innerHTML = '<b>' + unit.id + '</b><span></span><br><small></small>'
       marker.onclick = () => {
         selected = unit.id
-        dirty = true
         battle.select([selected])
       }
       return marker
     }))
   })
-  const width = 140, depth = 80
+  let width = 140, depth = 80
   field.onclick = event => {
     if (event.target !== field) return
-    dirty = true
     battle.moveTo({
       x: (event.offsetX / field.clientWidth - 0.5) * width,
       z: (event.offsetY / field.clientHeight - 0.5) * depth,
@@ -68,14 +65,18 @@ export function mountPreview(
     if (event.code === 'KeyL') battle.finish('defeat')
   })
   return () => {
-    if (!dirty) return
-    dirty = false
-    battle.squads().forEach((unit, i) => {
+    const units = battle.squads()
+    width = Math.max(140, ...units.map(u => Math.abs(u.x) * 2.6))
+    depth = Math.max(80, ...units.map(u => Math.abs(u.z) * 2.6))
+    units.forEach((unit, i) => {
       const marker = field.children[i] as HTMLElement
       marker.style.left = (50 + unit.x / width * 100) + '%'
       marker.style.top = (50 + unit.z / depth * 100) + '%'
       marker.ariaPressed = String(selected === unit.id)
-      if (unit.mode === 'move') dirty = true
+      const label = labels[unit.kind] + ' · ' + unit.alive
+      const detail = modes[unit.mode] + ' · Дух ' + Math.round(unit.morale)
+      if (marker.children[1].textContent !== label) marker.children[1].textContent = label
+      if (marker.lastElementChild!.textContent !== detail) marker.lastElementChild!.textContent = detail
     })
   }
 }

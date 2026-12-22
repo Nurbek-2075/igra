@@ -1,0 +1,111 @@
+import type { SquadState } from '../core/types'
+import {
+  ADVANTAGE, ENEMY_HP, FLEE_TICKS, MAP_HALF_SIZE, MAX_MORALE,
+  MORALE_LOSS_PER_PERCENT, RALLY_MORALE, RECOVERY_PER_SECOND, SOLDIERS,
+  stats, strongAgainst, TARGET_INTERVAL, TICKS_PER_SECOND,
+} from './balance'
+
+const distance = (a: SquadState, b: SquadState) => Math.hypot(a.x - b.x, a.z - b.z)
+const clamp = (x: number) => Math.max(-MAP_HALF_SIZE, Math.min(MAP_HALF_SIZE, x))
+
+function nearest(unit: SquadState, units: readonly SquadState[]) {
+  let target: SquadState | undefined
+  let best: number = stats[unit.kind].range
+  for (const other of units) {
+    if (other.side === unit.side || other.mode === 'dead') continue
+    const d = distance(unit, other)
+    if (d < best || (d === best && (!target || other.id < target.id))) {
+      best = d
+      target = other
+    }
+  }
+  return target
+}
+
+interface Incoming {
+  damage: number
+  source: SquadState
+}
+
+export function createCombat() {
+  const fleeing = new Map<number, number>()
+  const nextSearch = new Map<number, number>()
+  const hits = new Map<number, Incoming>()
+  let tick = 0
+
+  return function step(units: readonly SquadState[]) {
+    hits.clear()
+    for (const u of units) {
+      if (u.mode !== 'flee') continue
+      const travel = stats[u.kind].speed / TICKS_PER_SECOND
+      u.x = clamp(u.x + Math.sin(u.facing) * travel)
+      u.z = clamp(u.z + Math.cos(u.facing) * travel)
+    }
+
+    // Сначала фиксируем все удары по составу войск на начало шага.
+    for (const u of units) {
+      if (u.mode === 'dead' || u.mode === 'flee' || u.mode === 'move') continue
+      let target: SquadState | undefined
+      if (tick >= (nextSearch.get(u.id) ?? 0)) {
+        target = nearest(u, units)
+        nextSearch.set(u.id, tick + TARGET_INTERVAL)
+      } else if (u.targetId !== null) {
+        target = units.find(v => v.id === u.targetId)
+      }
+      if (!target || target.mode === 'dead' || distance(u, target) > stats[u.kind].range) {
+        u.targetId = null
+        u.mode = 'idle'
+        continue
+      }
+      u.mode = 'fight'
+      u.targetId = target.id
+      u.facing = Math.atan2(target.x - u.x, target.z - u.z)
+      const factor = strongAgainst[u.kind] === target.kind ? ADVANTAGE : 1
+      const damage = stats[u.kind].damage * u.alive * factor / TICKS_PER_SECOND
+      const hit = hits.get(target.id)
+      if (hit) hit.damage += damage
+      else hits.set(target.id, { damage, source: u })
+    }
+
+    for (const u of units) {
+      if (u.mode === 'dead') continue
+      const hit = hits.get(u.id)
+      if (hit) {
+        const hp = stats[u.kind].hp * (u.side === 'enemy' ? ENEMY_HP : 1)
+        // Исключаем дробный остаток на границе гибели бойца.
+        u.health = Math.max(0, u.health - hit.damage)
+        u.alive = Math.ceil(Math.max(0, u.health - 1e-9) / hp)
+        if (!u.alive) {
+          u.health = u.morale = 0
+          u.mode = 'dead'
+          u.targetId = null
+          fleeing.delete(u.id)
+          for (const attacker of units) {
+            if (attacker.targetId !== u.id) continue
+            attacker.mode = 'idle'
+            attacker.targetId = null
+          }
+          continue
+        }
+        const lostPercent = hit.damage * 100 / (hp * SOLDIERS)
+        u.morale = Math.max(0, u.morale - lostPercent * MORALE_LOSS_PER_PERCENT)
+      }
+      if (u.mode === 'flee') {
+        if (tick === fleeing.get(u.id)) {
+          fleeing.delete(u.id)
+          u.morale = RALLY_MORALE
+          u.mode = 'idle'
+        }
+      } else if (hit && u.morale <= 1e-9) {
+        u.mode = 'flee'
+        u.morale = 0
+        u.targetId = null
+        u.facing = Math.atan2(u.x - hit.source.x, u.z - hit.source.z)
+        fleeing.set(u.id, tick + FLEE_TICKS)
+      } else if (!hit && u.mode !== 'fight') {
+        u.morale = Math.min(MAX_MORALE, u.morale + RECOVERY_PER_SECOND / TICKS_PER_SECOND)
+      }
+    }
+    tick++
+  }
+}
