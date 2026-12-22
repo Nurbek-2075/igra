@@ -137,9 +137,35 @@ function createLeafTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-export function createCrownMaterial(): THREE.Material {
+/** Цветущая крона дикой яблони: бело-розовые лепестки и редкие листья. */
+export function createBlossomTexture(): THREE.CanvasTexture {
+  const size = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  const random = seededRandom(37);
+  for (let i = 0; i < 90; i++) {
+    const a = random() * Math.PI * 2;
+    const r = Math.sqrt(random()) * size * 0.4;
+    ctx.save();
+    ctx.translate(size / 2 + Math.cos(a) * r, size / 2 + Math.sin(a) * r);
+    ctx.rotate(random() * 6.3);
+    const leaf = random() < 0.22;
+    const l = 0.8 + random() * 0.2;
+    ctx.fillStyle = leaf ? `rgb(${110 * l}, ${145 * l}, ${70 * l})` : random() < 0.5 ? `rgb(${250 * l}, ${236 * l}, ${240 * l})` : `rgb(${246 * l}, ${196 * l}, ${212 * l})`;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, leaf ? 9 : 6.5, leaf ? 4.4 : 5.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+export function createCrownMaterial(map: THREE.Texture = createLeafTexture()): THREE.Material {
   const material = new THREE.MeshStandardMaterial({
-    map: createLeafTexture(),
+    map,
     vertexColors: true,
     alphaTest: 0.42,
     side: THREE.DoubleSide,

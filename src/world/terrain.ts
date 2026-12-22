@@ -22,6 +22,18 @@ vec3 steppeColor(vec2 xz, float moisture, sampler2D noiseTex, float act) {
   vec3 flowers = hue < 0.42 ? ${glsl(0xc2412a)} : (hue < 0.7 ? ${glsl(0xd9b02c)} : ${glsl(0x8e6aa8)});
   c = mix(c, c * 0.4 + flowers * 0.75, bloom * mix(0.35, 0.7, act));
   return c * (0.82 + mid * 0.36);
+}
+// Тени облаков плывут по степи в солнечном акте 2.
+float cloudShade(vec2 xz, sampler2D noiseTex, float t, float act) {
+  vec2 uv = xz * 0.0016 + vec2(t * 0.0022, t * 0.0009);
+  float c = texture2D(noiseTex, uv).r * 0.7 + texture2D(noiseTex, uv * 2.3 + 0.4).g * 0.3;
+  return 1.0 - smoothstep(0.5, 0.68, c) * 0.36 * act;
+}
+// Проекция с трёх сторон: на обрывах текстура не растягивается.
+vec4 triplanar(sampler2D tex, vec3 p, vec3 n, float scale) {
+  vec3 w = pow(abs(n), vec3(4.0));
+  w /= (w.x + w.y + w.z);
+  return texture2D(tex, p.zy * scale) * w.x + texture2D(tex, p.xz * scale) * w.y + texture2D(tex, p.xy * scale) * w.z;
 }`;
 
 /** R — густота травы, G — вытоптанность, B — влажность. */
@@ -78,6 +90,7 @@ export function createTerrain(noise: THREE.Texture): THREE.Mesh {
     shader.uniforms.uMask = { value: maskTexture };
     shader.uniforms.uNoise = { value: noise };
     shader.uniforms.uAct = shared.uAct;
+    shader.uniforms.uTime = shared.uTime;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;\nvarying vec3 vWNormal;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWPos = position;\nvWNormal = normal;');
@@ -90,6 +103,7 @@ export function createTerrain(noise: THREE.Texture): THREE.Mesh {
         uniform sampler2D uMask;
         uniform sampler2D uNoise;
         uniform float uAct;
+        uniform float uTime;
         ${STEPPE_COLOR}
         float gRock;
         float gSnow;
@@ -123,7 +137,11 @@ export function createTerrain(noise: THREE.Texture): THREE.Mesh {
         ground = mix(shore, ground, smoothstep(0.15, 0.7, mk.a));
 
         float strata = texture2D(uNoise, vec2(vWPos.y * 0.03 + mid.r * 0.5, (vWPos.x + vWPos.z) * 0.004)).g;
-        vec3 rock = mix(${glsl(0x5a585c)}, ${glsl(0x8f857b)}, strata * 0.75 + fine.r * 0.3);
+        vec3 wn = normalize(vWNormal);
+        vec4 rockFine = triplanar(uNoise, vWPos, wn, 0.16);
+        vec4 rockMicro = triplanar(uNoise, vWPos, wn, 0.6);
+        vec3 rock = mix(${glsl(0x5a585c)}, ${glsl(0x8f857b)}, strata * 0.75 + rockFine.r * 0.3);
+        rock *= 0.86 + rockMicro.g * 0.28;
         // Слои породы: тёплые и холодные полосы по высоте, тёмные трещины.
         float bands = sin(vWPos.y * 0.42 + mid.r * 7.0 + fine.g * 1.5) * 0.5 + 0.5;
         rock *= mix(vec3(0.9, 0.92, 0.98), vec3(1.08, 1.02, 0.94), bands);
@@ -138,13 +156,13 @@ export function createTerrain(noise: THREE.Texture): THREE.Mesh {
         float snowLine = vWPos.y + (mid.r - 0.5) * 40.0 + (fine.b - 0.5) * 10.0;
         gSnow = uAct * smoothstep(56.0, 78.0, snowLine) * smoothstep(0.66, 0.36, slope + (fine.g - 0.5) * 0.14);
         ground = mix(ground, ${glsl(0xeef4fb)}, gSnow);
-        diffuseColor.rgb = ground * (1.0 - gPuddle * 0.55);`,
+        diffuseColor.rgb = ground * (1.0 - gPuddle * 0.55) * cloudShade(vWPos.xz, uNoise, uTime, uAct);`,
       )
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.12, gPuddle);')
       .replace(
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>
-        vec2 bump = (fine.ba - 0.5) * (0.35 + gRock * 1.1) + (mid.ba - 0.5) * (0.12 + gRock * 1.4) + (micro.ba - 0.5) * 0.45 * near;
+        vec2 bump = (fine.ba - 0.5) * (0.35 + gRock * 1.1) + (mid.ba - 0.5) * (0.12 + gRock * 1.4) + (micro.ba - 0.5) * 0.45 * near + (rockMicro.ba - 0.5) * 0.7 * gRock;
         normal = normalize(normal + (viewMatrix * vec4(bump.x, 0.0, bump.y, 0.0)).xyz * (1.0 - gSnow * 0.6) * (1.0 - gPuddle));`,
       );
   };

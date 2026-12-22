@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { GRAPHICS_EVENT, type Building, type CameraView, type CartState, type GameEvent, type GraphicsPreset, type Knowledge, type SceneId, type SquadState, type WorldApi } from '../core/types';
 import { createBirds } from '../fx/ambient/birds';
+import { createButterflies, createPollen } from '../fx/ambient/butterflies';
+import { createEagle } from '../fx/ambient/eagle';
 import { Fires, Particles } from '../fx/ambient/particles';
 import { createRain } from '../fx/ambient/rain';
 import { Army } from '../models/army';
@@ -13,6 +15,7 @@ import { CameraFlight, startView } from './cameraPaths';
 import { Camp } from './camp';
 import { createFlora } from './flora';
 import { Grass } from './grass';
+import { Herds } from './herds';
 import { FIELD_HALF, heightAt } from './height';
 import { Light } from './light';
 import './mist';
@@ -62,6 +65,11 @@ export class World implements WorldApi {
   private readonly pennants = new Pennants();
   private readonly rain = createRain();
   private readonly birds = createBirds();
+  /** Акт 2: беркут, бабочки и пыльца, табуны и отары. */
+  private readonly eagle = createEagle();
+  private readonly butterflies = createButterflies();
+  private readonly pollen = createPollen();
+  private herds: Herds | null = null;
   /** Всё, что видно только в акте 1: огонь, дым, остовы повозок. */
   private readonly ruins = new THREE.Group();
   private readonly battleFires: Fires;
@@ -113,7 +121,7 @@ export class World implements WorldApi {
       this.ruins.add(wreck);
     }
     this.ruins.add(this.battleFires.group);
-    this.scene.add(this.ruins, this.cartFires.group, this.campFires.group, this.campSmoke.group, this.rain, this.birds, this.pennants.group);
+    this.scene.add(this.ruins, this.cartFires.group, this.campFires.group, this.campSmoke.group, this.rain, this.birds, this.eagle, this.butterflies, this.pollen, this.pennants.group);
     this.setMood(1);
     this.setCamera(this.view);
 
@@ -147,6 +155,8 @@ export class World implements WorldApi {
     this.act = act;
     this.ruins.visible = this.rain.visible = act === 1;
     this.birds.visible = this.campFires.group.visible = this.campSmoke.group.visible = act === 2;
+    this.eagle.visible = this.butterflies.visible = this.pollen.visible = act === 2;
+    if (this.herds) this.herds.group.visible = act === 2;
     this.camp?.setAct(act);
   }
 
@@ -320,6 +330,7 @@ export class World implements WorldApi {
     this.khans!.update(dt, army, eye);
     this.carts!.update(dt, eye);
     this.camp!.update(dt, eye);
+    this.herds?.update(dt, eye);
     this.pennants.begin();
     for (const p of army.positions()) {
       // Значок сзади справа от строя.
@@ -360,8 +371,10 @@ export class World implements WorldApi {
       camp.setMasters(this.masters);
       this.pending.splice(0).forEach((b) => camp.show(b));
       // Включаем всё разом: если что-то не собралось, остаёмся на столбиках целиком.
-      Object.assign(this, { army, khans, carts, camp });
-      this.scene.add(army.group, khans.group, carts.group, camp.group);
+      const herds = new Herds(units.horse);
+      herds.group.visible = this.act === 2;
+      Object.assign(this, { army, khans, carts, camp, herds });
+      this.scene.add(army.group, khans.group, carts.group, camp.group, herds.group);
       applyQuality(this, this.quality.level);
       this.columns.sync([], []);
       this.columns.group.visible = false;

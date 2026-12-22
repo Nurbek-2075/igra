@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {
+  createBlossomTexture,
   createCrownGeometry,
   createCrownMaterial,
   createRockGeometry,
@@ -151,6 +152,38 @@ export function createFlora(): THREE.Group {
     }
   }
   add(createCrownGeometry(60, 0.55), crown, fieldBushes, true, 0.1);
+
+  // Валуны и выходы породы на предгорьях: группами, с лишайником.
+  const boulders: Spot[] = [];
+  for (let i = 0; i < 30000 && boulders.length < 220; i++) {
+    const x = (random() - 0.5) * 600;
+    const z = (random() - 0.5) * 600;
+    const e = edgeDistance(x, z);
+    const s = slopeAt(x, z);
+    if (e < BATTLE_CLEAR + 6 || e > 290 || nearCamp(x, z) || riverDistance(x, z) < 11 || s < 0.08 || s > 0.75) continue;
+    if (noise2(x * 0.018, z * 0.018, 141) < 0.35) continue;
+    const l = 0.72 + random() * 0.3;
+    const lichen = random() < 0.35 ? new THREE.Color(l * 0.95, l * 0.97, l * 0.72) : new THREE.Color(l, l * 0.97, l * 0.93);
+    const big = 1.2 + random() ** 2 * 3.4;
+    boulders.push({ x, y: heightAt(x, z) - big * 0.3, z, scale: big, tint: lichen });
+  }
+  add(createRockGeometry(67), rockMaterial, boulders, true, 0.7);
+
+  // Дикая яблоня Сиверса — Жетісу родина яблок. Весной рощи в бело-розовом цвету.
+  const apples: Spot[] = [];
+  for (let i = 0; i < 30000 && apples.length < 90; i++) {
+    const x = (random() - 0.5) * 520;
+    const z = (random() - 0.5) * 520;
+    const e = edgeDistance(x, z);
+    const y = heightAt(x, z);
+    if (e < BATTLE_CLEAR + 10 || e > 232 || nearCamp(x, z) || riverDistance(x, z) < 16 || y < 2 || y > 34 || slopeAt(x, z) > 0.45 || Math.abs(z) < 18) continue;
+    if (noise2(x * 0.022, z * 0.022, 151) < 0.42) continue;
+    const bloom = random();
+    const tint = new THREE.Color().setScalar(0.88 + bloom * 0.12);
+    apples.push({ x, y: y - 0.1, z, scale: 3.6 + random() * 2.2, tint });
+  }
+  add(createTrunkGeometry(), new THREE.MeshStandardMaterial({ color: 0x6f604f, roughness: 1 }), apples.map((s) => ({ ...s, tint: white })), true);
+  add(createCrownGeometry(100, 0.9), createCrownMaterial(createBlossomTexture()), apples, true);
   add(createRockGeometry(53), rockMaterial, fieldStones, false, 0.6);
   return group;
 }

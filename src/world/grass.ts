@@ -113,7 +113,8 @@ export class Grass {
           float meadow = smoothstep(0.44, 0.66, texture2D(uNoise, root * 0.013 + 0.71).g) * mk.r * (1.0 - mk.b);
           float flower = ${hole === 0 ? '1.0' : '0.6'} * step(aOffset.w, 0.2 * meadow) * smoothstep(0.35, 1.0, aTip);
           vec3 petal = aOffset.z < 0.45 ? ${glsl(0xc8281c)} : (aOffset.z < 0.8 ? ${glsl(0xe8b820)} : ${glsl(0xeee6d6)});
-          vGrass = mix(vGrass, petal * mix(0.7, 1.0, uAct), flower);`,
+          vGrass = mix(vGrass, petal * mix(0.7, 1.0, uAct), flower);
+          vGrass *= cloudShade(root, uNoise, uTime, uAct);`,
         );
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vGrass;')

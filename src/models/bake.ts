@@ -87,7 +87,8 @@ export async function bakeUnit(name: UnitName): Promise<BakedUnit> {
   const motion = new THREE.DataTexture(data, count, rows * 2, THREE.RGBAFormat, THREE.HalfFloatType);
   motion.needsUpdate = true;
   const material = near.material as THREE.MeshStandardMaterial;
-  material.map!.anisotropy = 4;
+  // Резкость текстур воинов под углом камеры (видеокарта сама ограничит своим максимумом).
+  material.map!.anisotropy = 16;
   const slim = (source: THREE.BufferGeometry) => {
     const out = new THREE.BufferGeometry();
     out.setAttribute('position', source.attributes.position);
