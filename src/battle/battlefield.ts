@@ -1,5 +1,5 @@
 import { DoubleSide, Mesh, MeshBasicMaterial, RingGeometry } from 'three'
-import type { GameEvent, SceneId, WorldApi } from '../core/types'
+import type { CameraView, GameEvent, SceneId, WorldApi } from '../core/types'
 import { MIN_DISTANCE, MAX_DISTANCE, type World } from '../world/world'
 import { START_VIEW } from '../world/cameraPaths'
 import type { BattleController } from './battle'
@@ -124,6 +124,9 @@ export function createField(root: HTMLElement, canvas: HTMLCanvasElement, battle
     zoomIn: () => controls?.zoomIn(),
     zoomOut: () => controls?.zoomOut(),
     resetView: () => controls?.reset(startView(activeScene)),
+    focus: (x: number, z: number) => controls?.focus(x, z),
+    glideTo: (target: Partial<CameraView>, durationSec = 1.4) => controls?.glideTo(target, durationSec),
+    get isGliding() { return controls?.isGliding ?? false },
     /** Текущая метка приказа (для озвучки движения и атаки). */
     mark: () => controls?.mark() ?? null,
     update(dt: number) {

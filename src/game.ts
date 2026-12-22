@@ -21,7 +21,8 @@ import { initLang, onLangChange, t } from './ui/i18n'
 import { isMuted } from './ui/menu'
 import { Screens } from './ui/screens'
 import type { Steppe } from './ui/steppe'
-import { CAMP } from './world/height'
+import { Vector3 } from 'three'
+import { CAMP, heightAt } from './world/height'
 import { createWorld } from './world/world'
 
 const FIGHTS: readonly SceneId[] = ['1.1', '1.2', '2.2', '2.4']
@@ -41,6 +42,9 @@ function pickLeadSelectedRole(units: readonly SquadState[], isSelected: (id: num
 export function startGame(app: HTMLElement, canvas: HTMLCanvasElement, first: SceneId | null,
   subscribe: (listener: (event: GameEvent) => void) => void) {
   initLang()
+  const tutStore = safeStore(() => window.localStorage)
+  const TUT_KEY = 'kh1465.tutorialDone'
+  let tutorialMode = false
   // Раньше мира и приказов: клавиша, закрывшая вступление, не должна заодно поставить паузу.
   window.addEventListener('keydown', e => {
     if (e.metaKey || e.ctrlKey || e.altKey) return
@@ -70,6 +74,12 @@ export function startGame(app: HTMLElement, canvas: HTMLCanvasElement, first: Sc
           queueMicrotask(() => {
             voices.speak('khan', 'all')
             screens.hud?.syncSelection()
+            if (screens.tutorial?.active) {
+              const kinds = battle.squads()
+                .filter(u => u.side === 'khanate' && u.mode !== 'dead')
+                .map(u => u.kind)
+              screens.tutorial.notifySelect(kinds, 'all')
+            }
           })
         }
       } else if (!inEditable && /^Digit[1-8]$/.test(e.code)) {
@@ -79,8 +89,15 @@ export function startGame(app: HTMLElement, canvas: HTMLCanvasElement, first: Sc
             if (battle.isSelected(target.id)) {
               voices.speak(target.kind, 'select')
               screens.hud?.syncSelection()
+              screens.tutorial?.notifySelect([target.kind], 'world')
             }
           })
+        }
+      } else if (!inEditable && screens.tutorial?.active) {
+        if (/^(Arrow(Up|Down|Left|Right)|Key[QE])$/.test(e.code)) {
+          screens.tutorial.notifyCamera('pan')
+        } else if (/^(Equal|Minus|NumpadAdd|NumpadSubtract)$/.test(e.code)) {
+          screens.tutorial.notifyCamera('zoom')
         }
       }
     }
@@ -94,6 +111,7 @@ export function startGame(app: HTMLElement, canvas: HTMLCanvasElement, first: Sc
   skipHint.textContent = t(FLOW.skipHint)
   app.replaceChildren(canvas, ui, skipHint)
 
+  canvas.addEventListener('wheel', () => { screens.tutorial?.notifyCamera('zoom') }, { passive: true })
   const world = createWorld(canvas)
   subscribe(event => world.handleEvent(event))
   // О начале сцены сообщает Flow, второе такое же событие от боя не нужно.
@@ -109,10 +127,83 @@ export function startGame(app: HTMLElement, canvas: HTMLCanvasElement, first: Sc
     get stubButtons() { return !FINISHED.includes(flow.scene) },
     showBuilding: building => world.showBuilding(building),
     toScreen: (x, z) => world.toScreen(x, z),
+    toScreen3D: (x, y, z) => {
+      const rect = canvas.getBoundingClientRect()
+      const p = new Vector3(x, heightAt(x, z) + y, z)
+      const ahead = p.clone().applyMatrix4(world.camera.matrixWorldInverse).z < 0
+      p.project(world.camera)
+      return {
+        x: rect.left + ((p.x + 1) / 2) * rect.width,
+        y: rect.top + ((1 - p.y) / 2) * rect.height,
+        visible: ahead && Math.abs(p.x) <= 1.05 && Math.abs(p.y) <= 1.05,
+      }
+    },
     onMenu: () => { voices.stop() },
     onZoomIn: () => field.zoomIn(),
     onZoomOut: () => field.zoomOut(),
     onResetCamera: () => field.resetView(),
+    onTutorial: () => {
+      tutorialMode = true
+      voices.stop()
+      startNew()
+    },
+    startWithTutorial: (scene, progress) =>
+      scene === '1.1' && (tutorialMode || (progress.retries === 0 && tutStore.getItem(TUT_KEY) !== '1')),
+    onTutorialComplete: () => {
+      tutorialMode = false
+      tutStore.setItem(TUT_KEY, '1')
+    },
+    onFocusCamera: kind => {
+      if (kind === 'reset') return field.resetView()
+      if (kind === 'center') return field.focus(0, 22)
+      const sq = battle.squads().find(u => u.side === 'khanate' && u.mode !== 'dead' && u.kind === kind)
+      if (sq) field.focus(sq.x, sq.z)
+      else field.focus(0, 22)
+    },
+    onCameraGlide: cue => {
+      const alive = battle.squads().filter(u => u.mode !== 'dead')
+      const own = alive.filter(u => u.side === 'khanate')
+      const enemies = alive.filter(u => u.side !== 'khanate')
+      const archer = own.find(u => u.kind === 'archer')
+      const spear = own.find(u => u.kind === 'spear')
+      const enemyCav = enemies.find(u => u.kind === 'batyr') ?? enemies[0]
+      const nearestEnemy = (ref: { x: number; z: number } | undefined) => {
+        if (!enemies.length) return undefined
+        if (!ref) return enemies[0]
+        return enemies.reduce((best, cur) =>
+          Math.hypot(cur.x - ref.x, cur.z - ref.z) < Math.hypot(best.x - ref.x, best.z - ref.z) ? cur : best)
+      }
+      switch (cue) {
+        case 'introSweep': {
+          const lead = spear ?? own[0]
+          field.glideTo({ x: lead?.x ?? 0, z: (lead?.z ?? 22) - 4, distance: 46, yaw: 0.28 }, 2.2)
+          break
+        }
+        case 'overview':
+        case 'reset':
+          field.glideTo({ x: 0, z: 8, distance: 78, yaw: 0 }, 1.3)
+          break
+        case 'archer':
+          if (archer) field.glideTo({ x: archer.x, z: archer.z, distance: 38, yaw: -0.18 }, 1.3)
+          else field.glideTo({ x: 0, z: 22, distance: 48, yaw: 0 }, 1.1)
+          break
+        case 'enemyHit': {
+          const target = nearestEnemy(archer)
+          if (target) field.glideTo({ x: target.x, z: target.z, distance: 42, yaw: 0.14 }, 1.0)
+          break
+        }
+        case 'cavalryThreat':
+          if (enemyCav) field.glideTo({ x: enemyCav.x, z: enemyCav.z, distance: 46, yaw: 0.22 }, 1.2)
+          break
+        case 'spear':
+          if (spear) field.glideTo({ x: spear.x, z: spear.z, distance: 40, yaw: -0.12 }, 1.1)
+          break
+      }
+    },
+    onTutorialSpeak: stage => {
+      if (stage === 'intro') voices.speak('khan', 'all')
+      else if (stage === 'ability') voices.speak('khan', 'uran')
+    },
   })
   const flow: Flow = new Flow(screens, safeStore(() => window.localStorage), safeStore(() => window.sessionStorage))
   screens.flow = flow
@@ -144,7 +235,9 @@ export function startGame(app: HTMLElement, canvas: HTMLCanvasElement, first: Sc
   on('sceneStart', e => music.play(e.scene))
   on('ability', e => {
     if (e.name === 'kui') music.kuiPhrase()
+    if (e.name === 'uran') screens.hud?.flashUran()
     voices.speak('khan', e.name)
+    screens.tutorial?.notifyAbility(e.name)
   })
   on('charge', e => {
     if (e.squadId > 0) {
@@ -193,6 +286,9 @@ export function startGame(app: HTMLElement, canvas: HTMLCanvasElement, first: Sc
   let lastOrderUntil: number | null = null
   let retreatSpoken = false
   let bannerShownFor = ''
+  let prevCamX = world.view.x
+  let prevCamZ = world.view.z
+  let prevCamYaw = world.view.yaw
 
   /** Один раз при смене экрана: настроение, ставка, войско, камера. */
   function arrange() {
@@ -217,6 +313,11 @@ export function startGame(app: HTMLElement, canvas: HTMLCanvasElement, first: Sc
       world.setMasters(progress.saved)
       // Войска уже стоят на поле, пока камера летит над ним. Время боя ещё не идёт.
       if (fight) battle.start(scene, progress)
+      if (tutorialMode && scene === '1.1') {
+        world.skipFlight()
+        flow.beginPlay()
+        return
+      }
       // Пока открыто вступление, камера ждёт в начале пролёта.
       void world.flyCamera(scene)
       world.holdFlight(true)
@@ -239,6 +340,7 @@ export function startGame(app: HTMLElement, canvas: HTMLCanvasElement, first: Sc
       sfx.setPaused(paused)
       music.setPaused(paused)
       voices.setPaused(paused)
+      screens.tutorial?.notifyPause()
     }
     const ids = ownSquads(battle.squads()).filter(u => battle.isSelected(u.id)).map(u => u.id)
     if (ids.join() === picked) return
@@ -257,11 +359,19 @@ export function startGame(app: HTMLElement, canvas: HTMLCanvasElement, first: Sc
     app.classList.toggle('flying', flying)
     if (!flying) {
       field.update(dt)
-      screens.battle?.update(dt)
+      if (screens.tutorial?.active && !field.isGliding) {
+        if (Math.hypot(world.view.x - prevCamX, world.view.z - prevCamZ) > 0.35 || Math.abs(world.view.yaw - prevCamYaw) > 0.02) {
+          screens.tutorial.notifyCamera('pan')
+        }
+      }
+      prevCamX = world.view.x
+      prevCamZ = world.view.z
+      prevCamYaw = world.view.yaw
+      if (!screens.freezeCombat) screens.battle?.update(dt)
       arrange()
       if (flow.phase === 'play' && FIGHTS.includes(flow.scene)) {
         const bKey = `${flow.scene}:${flow.progress.retries}`
-        if (bannerShownFor !== bKey && screens.hud) {
+        if (bannerShownFor !== bKey && screens.hud && !screens.tutorial?.active) {
           bannerShownFor = bKey
           screens.hud.showBanner()
           emit({ type: 'charge', squadId: 0 })
@@ -270,6 +380,7 @@ export function startGame(app: HTMLElement, canvas: HTMLCanvasElement, first: Sc
         if (mark) {
           if (mark.until !== lastOrderUntil) {
             lastOrderUntil = mark.until
+            screens.tutorial?.notifyOrder(mark.attack ? 'attack' : 'move')
             const role = pickLeadSelectedRole(battle.squads(), id => battle.isSelected(id))
             if (role) voices.speak(role, mark.attack ? 'attack' : 'move')
           }
@@ -284,6 +395,10 @@ export function startGame(app: HTMLElement, canvas: HTMLCanvasElement, first: Sc
           retreatSpoken = false
         }
       }
+    } else {
+      prevCamX = world.view.x
+      prevCamZ = world.view.z
+      prevCamYaw = world.view.yaw
     }
     syncHud()
     screens.hud?.update(flying ? 0 : dt)
