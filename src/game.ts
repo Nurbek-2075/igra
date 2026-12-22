@@ -114,7 +114,8 @@ export function startGame(app: HTMLElement, canvas: HTMLCanvasElement, first: Sc
       world.skipFlight()
     } else if (phase === 'intro') {
       world.setMood(scene.startsWith('1.') ? 1 : 2)
-      world.setBuildings(progress.buildings)
+      // 2.1 всегда начинается с пустой ставки, даже если победа уже сохранила постройки.
+      world.setBuildings(scene === '2.1' ? [] : progress.buildings)
       world.setMasters(progress.saved)
       // Войска уже стоят на поле, пока камера летит над ним. Время боя ещё не идёт.
       if (fight) battle.start(scene, progress)

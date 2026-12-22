@@ -34,6 +34,7 @@
 #app #caravan {
   top: 74px;
   min-width: 0;
+  max-width: none;
   display: flex;
   align-items: center;
   gap: 14px;
@@ -42,9 +43,10 @@
 }
 #app #caravan[hidden], .flying > #caravan { display: none !important; }
 #app #caravan :is(p, span, .carts, .alert, small) { display: none; }
-#app #caravan strong { font: 600 13px var(--sans); color: var(--gold); }
+#app #caravan strong { font: 600 13px var(--sans); color: var(--gold); white-space: nowrap; }
 #app #caravan button {
   margin: 0;
+  white-space: nowrap;
   padding: 6px 14px;
   background: #282014;
   cursor: pointer;
