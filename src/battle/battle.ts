@@ -65,7 +65,6 @@ export function createBattle(emit: (event: GameEvent) => void): BattleController
     pendingEvents.length = 0
     const carts = caravan?.carts ?? []
     caravan?.advance(units, visible)
-    abilities?.step(units)
     const cartTargets = think(units, carts)
     for (const unit of units) {
       const target = attacks.get(unit.id)
@@ -98,6 +97,7 @@ export function createBattle(emit: (event: GameEvent) => void): BattleController
       }
     }
     const lostCarts = combat(units, attacks, carts, cartTargets)
+    abilities?.step(units)
     separateSquads(units)
     for (const unit of units) {
       if (unit.mode !== 'move') orders.delete(unit.id)
