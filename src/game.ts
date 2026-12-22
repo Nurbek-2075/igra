@@ -13,6 +13,7 @@ import { createBattle } from './battle/battle'
 import { createField } from './battle/battlefield'
 import { Flow, savedFromCarts } from './story/flow'
 import { safeStore } from './story/progress'
+import { FLOW } from './story/texts'
 import { ownSquads } from './ui/hud'
 import { isMuted } from './ui/menu'
 import { Screens } from './ui/screens'
@@ -35,13 +36,21 @@ export function startGame(app: HTMLElement, canvas: HTMLCanvasElement, first: Sc
       e.preventDefault()
       e.stopImmediatePropagation()
       if (!e.repeat) screens.skipIntro()
+    } else if (app.classList.contains('flying') && !e.repeat) {
+      // Любая клавиша пропускает пролёт и больше ничего не делает.
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      world.skipFlight()
     }
   }, { capture: true })
 
   canvas.className = 'field'
   const ui = document.createElement('div')
   ui.className = 'layer ui-root'
-  app.replaceChildren(canvas, ui)
+  const skipHint = document.createElement('div')
+  skipHint.className = 'skip-hint'
+  skipHint.textContent = `${FLOW.skipHint.kk} · ${FLOW.skipHint.ru}`
+  app.replaceChildren(canvas, ui, skipHint)
 
   const world = createWorld(canvas)
   subscribe(event => world.handleEvent(event))
@@ -107,10 +116,13 @@ export function startGame(app: HTMLElement, canvas: HTMLCanvasElement, first: Sc
       world.setMasters(progress.saved)
       // Войска уже стоят на поле, пока камера летит над ним. Время боя ещё не идёт.
       if (fight) battle.start(scene, progress)
+      // Пока открыто вступление, камера ждёт в начале пролёта.
       void world.flyCamera(scene)
-    } else if (phase === 'play') {
-      if (scene === '2.3') void world.flyCamera(scene)
-      else world.skipFlight()
+      world.holdFlight(true)
+    } else if (phase === 'play' || phase === 'finale') {
+      // При повторе боя пролёт уже видели.
+      if (progress.retries) world.skipFlight()
+      else world.holdFlight(false)
       if (fight) field.begin(scene)
     }
   }
@@ -131,12 +143,17 @@ export function startGame(app: HTMLElement, canvas: HTMLCanvasElement, first: Sc
     const dt = Math.min(elapsed, 0.25)
     clock += dt
     arrange()
-    field.update(dt)
-    screens.battle?.update(dt)
-    arrange()
+    // Во время пролёта панелей нет и время боя стоит.
+    const flying = world.flying && (flow.phase === 'play' || flow.phase === 'finale')
+    app.classList.toggle('flying', flying)
+    if (!flying) {
+      field.update(dt)
+      screens.battle?.update(dt)
+      arrange()
+    }
     syncHud()
-    screens.hud?.update(dt)
-    screens.update(dt)
+    screens.hud?.update(flying ? 0 : dt)
+    screens.update(flying ? 0 : dt)
     const fight = flow.phase !== 'menu' && FIGHTS.includes(flow.scene)
     world.sync(fight ? battle.squads() : [], fight ? battle.carts() : [])
     if (flow.phase === 'menu') world.setCamera({ x: CAMP.x, z: CAMP.z + 4, distance: 56, yaw: 0.15 + Math.sin(clock * 0.05) * 0.4 })
