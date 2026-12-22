@@ -5,6 +5,11 @@ export type Side = 'khanate' | 'enemy';
 export type SquadMode = 'idle' | 'move' | 'fight' | 'flee' | 'dead';
 export type Knowledge = 'kui' | 'shezhire' | 'craft';
 export type SceneId = '1.1' | '1.2' | '2.1' | '2.2' | '2.3' | '2.4' | '2.5';
+/** Настройка графики из меню. auto — игра сама снижает качество, если не хватает кадров. */
+export type GraphicsPreset = 'auto' | 'low' | 'medium' | 'high' | 'ultra';
+/** Меню хранит выбор в localStorage под этим ключом и шлёт window-событие GRAPHICS_EVENT с пресетом в detail. */
+export const GRAPHICS_KEY = 'kh1465.graphics';
+export const GRAPHICS_EVENT = 'kh1465:graphics';
 
 export interface SquadState {
   id: number;

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { seededRandom } from '../../world/noise';
+import { postUniforms, withPost } from '../../world/post';
 import { shared } from '../../world/shared';
 
 /** Дождь вокруг камеры, только в акте 1. Капли тонкие и полупрозрачные, поле боя видно. */
@@ -15,7 +16,7 @@ export function createRain(count = 3200): THREE.Mesh {
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
-    uniforms: { uTime: shared.uTime, uWind: shared.uWind },
+    uniforms: { uTime: shared.uTime, uWind: shared.uWind, ...postUniforms() },
     vertexShader: /* glsl */ `
       uniform float uTime;
       uniform vec2 uWind;
@@ -33,7 +34,7 @@ export function createRain(count = 3200): THREE.Mesh {
         vFade = smoothstep(3.0, 9.0, d) * smoothstep(38.0, 20.0, d) * (0.5 + aSeed.w * 0.5);
         gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
       }`,
-    fragmentShader: 'varying float vFade;\nvoid main() { gl_FragColor = vec4(0.78, 0.84, 0.92, vFade * 0.3); }',
+    fragmentShader: withPost('varying float vFade;\nvoid main() { gl_FragColor = vec4(0.78, 0.84, 0.92, vFade * 0.3); }'),
   });
   const mesh = new THREE.Mesh(g, material);
   mesh.name = 'rain';

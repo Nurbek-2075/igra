@@ -11,6 +11,10 @@ export const shared = {
   uSkyLight: { value: new THREE.Color(0x9fc4e8) },
   /** Направление ветра в плоскости земли. */
   uWind: { value: new THREE.Vector2(0.92, 0.38) },
+  /** 1 — включена постобработка (post.ts): свои шейдеры пересчитывают цвет через toScene. */
+  uPost: { value: 0 },
+  /** 0.6 / экспозиция: нужно toScene для обратной тональной кривой. */
+  uExposureInv: { value: 0.6 },
 };
 
 /** Линейный цвет для вставки в шейдер. */

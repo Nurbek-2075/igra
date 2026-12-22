@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Building, CameraView, CartState, GameEvent, Knowledge, SceneId, SquadState, WorldApi } from '../core/types';
+import { GRAPHICS_EVENT, type Building, type CameraView, type CartState, type GameEvent, type GraphicsPreset, type Knowledge, type SceneId, type SquadState, type WorldApi } from '../core/types';
 import { createBirds } from '../fx/ambient/birds';
 import { Fires, Particles } from '../fx/ambient/particles';
 import { createRain } from '../fx/ambient/rain';
@@ -16,8 +16,10 @@ import { createBalbals } from '../models/steppe';
 import { Grass } from './grass';
 import { FIELD_HALF, heightAt } from './height';
 import { Light } from './light';
+import './mist';
 import { createNoiseTexture } from './noise';
-import { applyQuality, QualityGuard } from './quality';
+import { Post } from './post';
+import { applyQuality, QualityGuard, readGraphics } from './quality';
 import { createRiver } from './river';
 import { shared } from './shared';
 import { Sky } from './sky';
@@ -50,6 +52,8 @@ export class World implements WorldApi {
 
   readonly light: Light;
   readonly grass: Grass;
+  /** Общая карта шума: земля, трава, небо. Резкость (анизотропию) задаёт уровень графики. */
+  readonly noise: THREE.DataTexture;
   private readonly sky: Sky;
   private readonly columns = new Columns();
   private army: Army | null = null;
@@ -66,6 +70,8 @@ export class World implements WorldApi {
   private readonly campSmoke: Particles;
   private readonly campFires: Fires;
   private readonly quality = new QualityGuard();
+  /** Свечение, цветокоррекция и виньетка. */
+  private readonly post: Post;
   private flight: { path: CameraFlight; done: () => void } | null = null;
   /** Скорость пролёта: пока открыто вступление, камера почти стоит в его начале. */
   private flightPace = 1;
@@ -86,8 +92,9 @@ export class World implements WorldApi {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.post = new Post(this.renderer, this.scene, this.camera);
 
-    const noise = createNoiseTexture();
+    const noise = (this.noise = createNoiseTexture());
     this.light = new Light(this.scene);
     this.sky = new Sky(noise);
     this.grass = new Grass(noise);
@@ -115,6 +122,9 @@ export class World implements WorldApi {
     this.observer.observe(canvas);
     this.resize();
     this.ready = this.loadModels();
+    // Настройка графики из меню: сохранённая при старте и новая при каждом выборе.
+    this.setGraphics(readGraphics());
+    window.addEventListener(GRAPHICS_EVENT, (e) => this.setGraphics((e as CustomEvent<GraphicsPreset>).detail));
 
     // Пропуск пролёта ловим раньше всех: иначе пробел заодно поставит паузу, а клик отдаст приказ.
     const skip = (e: Event) => {
@@ -267,6 +277,12 @@ export class World implements WorldApi {
     this.endFlight();
   }
 
+  /** Пресет графики: низкая, средняя, высокая, ультра или авто. */
+  setGraphics(preset: GraphicsPreset): void {
+    this.quality.setPreset(preset);
+    applyQuality(this, this.quality.level);
+  }
+
   /** Подробность войска: до какого расстояния полные модели и тени, какую часть воинов рисовать. */
   setArmyDetail(near: number, shadow: number, share = 1): void {
     if (!this.army) return;
@@ -296,7 +312,7 @@ export class World implements WorldApi {
     if (this.army) this.updateModels(armyDt, this.army);
     this.light.follow(this.focus, this.flight ? Math.max(40, this.camera.position.distanceTo(this.focus)) : this.view.distance);
     this.sky.mesh.position.copy(this.camera.position);
-    this.renderer.render(this.scene, this.camera);
+    this.post.render(this.scene, this.camera, this.quality.level);
   }
 
   private updateModels(dt: number, army: Army): void {

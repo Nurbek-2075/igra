@@ -41,8 +41,8 @@ export const MOODS: Record<1 | 2, Mood> = {
     ambient: 1.35,
     top: 0x4b82c0,
     horizon: 0xc2cfdc,
-    fogNear: 170,
-    fogFar: 1150,
+    fogNear: 150,
+    fogFar: 980,
     exposure: 1.04,
   },
 };
@@ -63,7 +63,7 @@ export class Light {
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.bias = -0.0005;
     this.sun.shadow.normalBias = 0.07;
-    this.sun.shadow.radius = 2.5;
+    this.sun.shadow.radius = 3;
     scene.add(this.sun, this.sun.target, this.ambient);
     scene.fog = this.fog;
   }
