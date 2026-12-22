@@ -1,0 +1,96 @@
+/* Экран ставки 2.1 (И7): панель внизу, центр оставлен под 3D-ставку. */
+.camp {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 24px;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.camp-panel {
+  pointer-events: auto;
+  width: min(940px, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+  padding: 16px 28px 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
+.camp-title .kk { font-size: 28px; color: var(--gold); }
+.camp-title .ru { font-size: 14px; }
+.camp-hint .kk { font-size: 17px; }
+.camp-hint .ru { font-size: 12px; }
+.camp-panel .gold-rule { width: 70%; margin: 2px 0 4px; }
+
+.camp-cards {
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+  width: 100%;
+}
+.camp-card {
+  flex: 1 1 0;
+  max-width: 280px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--gold-faint);
+  background: rgba(0, 0, 0, 0.25);
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.camp-card.built {
+  border-color: var(--gold-soft);
+  box-shadow: inset 0 0 18px rgba(212, 169, 79, 0.15);
+}
+.camp-build.btn {
+  min-width: 0;
+  padding: 10px 12px;
+}
+.camp-card.built .camp-build.btn:disabled {
+  opacity: 1;
+  border-color: var(--green);
+}
+.camp-card.built .camp-build .kk { color: var(--green); }
+
+.camp-gives {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.camp-gives > div:first-child .kk { font-size: 13px; color: var(--ink-dim); }
+.camp-gives > div:first-child .ru { font-size: 11px; }
+.camp-squad {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+}
+.camp-squad .kk { font-size: 17px; }
+.camp-squad .ru { font-size: 12px; }
+.camp-squad > div { display: flex; flex-direction: column; }
+.camp-icon {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  color: var(--gold);
+}
+.camp-icon svg { width: 100%; height: 100%; }
+
+.camp-footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+.camp-need .kk { font-size: 14px; color: var(--gold); }
+.camp-need .ru { font-size: 11px; }
+.camp-need[hidden] { display: none; }
+.camp-done.btn { min-width: 220px; padding: 8px 24px; }
