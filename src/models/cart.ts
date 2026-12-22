@@ -63,20 +63,24 @@ export function createWagon(): { group: THREE.Group; wheels: THREE.Mesh[] } {
   return { group, wheels };
 }
 
+/** Остов юрты: торчат жерди уық. */
+const ribsGeometry = (() => {
+  const parts: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < 11; i++) {
+    const a = (i / 11) * Math.PI * 2;
+    const h = 1.6 + Math.sin(i * 5.3) * 0.7;
+    parts.push(pole(v(Math.cos(a) * 1.5, 0.7, Math.sin(a) * 1.5), v(Math.cos(a) * 0.7, 0.7 + h, Math.sin(a) * 0.7), 0.045));
+  }
+  return mergeGeometries(parts);
+})();
+
 /** Обгоревший остов: разбитая повозка и декорации акта 1. */
 export function createWreck(): THREE.Group {
   const group = new THREE.Group();
   const bed = new THREE.Mesh(bedGeometry, charred);
   bed.rotation.set(0.05, 0, 0.2);
   bed.position.y = -0.35;
-  const parts: THREE.BufferGeometry[] = [];
-  // Остов юрты: торчат жерди уық.
-  for (let i = 0; i < 11; i++) {
-    const a = (i / 11) * Math.PI * 2;
-    const h = 1.6 + Math.sin(i * 5.3) * 0.7;
-    parts.push(pole(v(Math.cos(a) * 1.5, 0.7, Math.sin(a) * 1.5), v(Math.cos(a) * 0.7, 0.7 + h, Math.sin(a) * 0.7), 0.045));
-  }
-  const ribs = new THREE.Mesh(mergeGeometries(parts), charred);
+  const ribs = new THREE.Mesh(ribsGeometry, charred);
   group.add(bed, ribs);
   [[-2.1, -1.4, 0.2], [1.8, 1.5, 0.15], [2.9, -0.4, 1.45]].forEach(([x, z, lean]) => {
     const w = new THREE.Mesh(wheelGeometry, charred);

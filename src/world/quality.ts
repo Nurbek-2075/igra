@@ -15,8 +15,12 @@ export class QualityGuard {
   private time = 0;
   private frames = 0;
   private grace = 3;
+  private last = 0;
 
-  update(realDt: number, world: World): void {
+  /** now — время кадра в миллисекундах. Свои часы: на паузе игра передаёт нулевой шаг. */
+  update(now: number, world: World): void {
+    const realDt = (now - this.last) / 1000;
+    this.last = now;
     // Длинный кадр бывает при загрузке и на скрытой вкладке: он не считается.
     if (realDt > 0.4 || document.hidden) {
       this.time = this.frames = 0;

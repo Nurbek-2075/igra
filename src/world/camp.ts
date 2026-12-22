@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import type { Building, SceneId } from '../core/types';
+import type { Building, Knowledge, SceneId } from '../core/types';
 import type { Fires, Particles } from '../fx/ambient/particles';
 import type { BakedUnit } from '../models/bake';
 import { Pennants } from '../models/banners';
@@ -31,7 +31,9 @@ export class Camp {
   private readonly people: Crowd;
   private readonly horses: Crowd;
   private readonly folk: Figure[] = [];
-  private readonly pupils: Figure[] = [];
+  /** Финал: мастер и его ученики, отдельно по каждому знанию. */
+  private readonly classes: Record<Knowledge, Figure[]> = { kui: [], shezhire: [], craft: [] };
+  private masters: readonly Knowledge[] = ['kui', 'shezhire', 'craft'];
   private readonly herd: Figure[] = [];
   private readonly flagSpots: { x: number; z: number; color: THREE.Color; of?: Building }[] = [];
   private scene: SceneId = '1.1';
@@ -89,6 +91,10 @@ export class Camp {
     this.scene = scene;
   }
 
+  setMasters(saved: readonly Knowledge[]): void {
+    this.masters = saved;
+  }
+
   setAct(act: 1 | 2): void {
     this.group.visible = act === 2;
   }
@@ -107,7 +113,7 @@ export class Camp {
 
     this.people.begin();
     this.horses.begin();
-    const crowd = this.scene === '2.3' ? this.folk : this.scene === '2.5' ? this.pupils : this.folk.slice(0, 14);
+    const crowd = this.scene === '2.3' ? this.folk : this.scene === '2.5' ? this.masters.flatMap((k) => this.classes[k]) : this.folk.slice(0, 14);
     for (const p of crowd) this.stand(p, this.people, dt, camera, 55);
     if (this.built.has('corral')) for (const h of this.herd) this.stand(h, this.horses, dt, camera, 70);
     this.people.end();
@@ -153,15 +159,16 @@ export class Camp {
     }
     this.folk.sort(() => r() - 0.5);
     // Финал: три мастера, вокруг каждого ученики.
-    for (let g = 0; g < 3; g++) {
+    (['kui', 'shezhire', 'craft'] as const).forEach((knowledge, g) => {
+      const group = this.classes[knowledge];
       const cx = CAMP.x - 15 + g * 15;
       const cz = CAMP.z + 17 + (g === 1 ? 4 : 0);
-      this.pupils.push(this.person(cx, cz, 0, 1.03, r));
+      group.push(this.person(cx, cz, 0, 1.03, r));
       for (let i = 0; i < 7; i++) {
         const a = (i / 6 - 0.5) * 2.4;
-        this.pupils.push(this.person(cx + Math.sin(a) * 3.1, cz + Math.cos(a) * 3.1, Math.PI + a, 0.58 + r() * 0.14, r));
+        group.push(this.person(cx + Math.sin(a) * 3.1, cz + Math.cos(a) * 3.1, Math.PI + a, 0.58 + r() * 0.14, r));
       }
-    }
+    });
     for (let i = 0; i < 8; i++) {
       const a = r() * 6.3;
       const d = 1.8 + r() * 4;
