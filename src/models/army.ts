@@ -51,6 +51,8 @@ export class Army {
   /** До какого расстояния от камеры рисуем полную модель. */
   nearLimit = 62;
   shadowLimit = 170;
+  /** Какую часть воинов рисовать. 0.75 — 15 вместо 20, бой при этом не меняется. */
+  private share = 1;
   private readonly crowds: Record<'archer' | 'spear' | 'batyr', Crowd>;
   private readonly troops = new Map<number, Troop>();
   private readonly fallen: { crowd: Crowd; man: Soldier }[] = [];
@@ -62,19 +64,29 @@ export class Army {
     for (const c of Object.values(this.crowds)) this.group.add(c.group);
   }
 
+  /** Показывать только часть воинов. Лишние просто исчезают: они не погибли. */
+  setShare(share: number): void {
+    this.share = share;
+    for (const t of this.troops.values()) t.men.length = Math.min(t.men.length, this.shown(t.state));
+  }
+
+  private shown(s: SquadState): number {
+    return Math.ceil(s.alive * this.share);
+  }
+
   /** Запоминает новое состояние боя. */
   sync(squads: readonly SquadState[]): void {
     for (const t of this.troops.values()) t.seen = false;
     for (const s of squads) {
       let t = this.troops.get(s.id);
-      const restarted = t && (s.alive > t.men.length || Math.hypot(s.x - t.lastX, s.z - t.lastZ) > 45 || t.state.kind !== s.kind || t.state.side !== s.side);
+      const restarted = t && (this.shown(s) > t.men.length || Math.hypot(s.x - t.lastX, s.z - t.lastZ) > 45 || t.state.kind !== s.kind || t.state.side !== s.side);
       if (!t || restarted) {
-        t = { state: s, men: Array.from({ length: s.alive }, (_, i) => this.recruit(s, i)), lastX: s.x, lastZ: s.z, showX: s.x, showZ: s.z, pushX: 0, pushZ: 0, speed: 0, seen: true };
+        t = { state: s, men: Array.from({ length: this.shown(s) }, (_, i) => this.recruit(s, i)), lastX: s.x, lastZ: s.z, showX: s.x, showZ: s.z, pushX: 0, pushZ: 0, speed: 0, seen: true };
         this.troops.set(s.id, t);
       }
       t.state = s;
       t.seen = true;
-      while (t.men.length > s.alive) this.fall(t);
+      while (t.men.length > this.shown(s)) this.fall(t);
     }
     for (const [id, t] of this.troops) {
       if (t.seen) continue;

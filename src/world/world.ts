@@ -9,7 +9,7 @@ import { Pennants } from '../models/banners';
 import { Carts, createWreck } from '../models/cart';
 import { Columns } from '../models/columns';
 import { Khans } from '../models/khans';
-import { CameraFlight, START_VIEW } from './cameraPaths';
+import { CameraFlight, startView } from './cameraPaths';
 import { Camp } from './camp';
 import { createFlora } from './flora';
 import { Grass } from './grass';
@@ -65,6 +65,8 @@ export class World implements WorldApi {
   private readonly campFires: Fires;
   private readonly quality = new QualityGuard();
   private flight: { path: CameraFlight; done: () => void } | null = null;
+  /** Скорость пролёта: пока открыто вступление, камера почти стоит в его начале. */
+  private flightPace = 1;
   private act: 1 | 2 = 1;
   private pending: Building[] = [];
   private sceneId: SceneId = '1.1';
@@ -207,7 +209,8 @@ export class World implements WorldApi {
     this.sceneId = scene;
     this.camp?.setScene(scene);
     if (this.khans) this.khans.onHill = scene === '2.3';
-    this.setCamera(START_VIEW[scene]);
+    this.flightPace = 1;
+    this.setCamera(startView(scene, this.camera.aspect));
     this.placeCamera();
     const path = new CameraFlight(scene, this.camera.position, this.focus);
     return new Promise((done) => {
@@ -252,16 +255,22 @@ export class World implements WorldApi {
     else this.pending = [...buildings];
   }
 
+  /** true — камера ждёт в начале пролёта, пока игрок читает вступление. false — летим. */
+  holdFlight(hold: boolean): void {
+    this.flightPace = hold ? 0.08 : 1;
+  }
+
   /** Закончить пролёт сразу: камера встаёт в начальный вид сцены. */
   skipFlight(): void {
     this.endFlight();
   }
 
-  /** Подробность войска: до какого расстояния полные модели и тени. */
-  setArmyDetail(near: number, shadow: number): void {
+  /** Подробность войска: до какого расстояния полные модели и тени, какую часть воинов рисовать. */
+  setArmyDetail(near: number, shadow: number, share = 1): void {
     if (!this.army) return;
     this.army.nearLimit = near;
     this.army.shadowLimit = shadow;
+    this.army.setShare(share);
   }
 
   update(dt: number): void {
@@ -271,7 +280,7 @@ export class World implements WorldApi {
     dt = Math.min(dt, 0.1);
     shared.uTime.value += dt;
     if (this.flight) {
-      if (this.flight.path.update(dt, this.camera, this.focus)) this.endFlight();
+      if (this.flight.path.update(dt * this.flightPace, this.camera, this.focus)) this.endFlight();
     } else this.placeCamera();
     if (this.shake > 0) {
       const a = this.shake * this.shake * 0.35;
