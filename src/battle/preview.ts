@@ -1,7 +1,8 @@
 import type { CameraView, GameEvent, WorldApi } from '../core/types'
 import type { BattleController } from './battle'
 import { bindControls } from './orders'
-import { MAP_HALF_SIZE } from './balance'
+import { BANNER, MAP_HALF_SIZE } from './balance'
+import { mountDefensePanel } from './scenes/defensePanel'
 
 // Временное поле до подключения М1. Прямое и обратное преобразования используют одну камеру.
 export function mountPreview(root: HTMLElement, battle: BattleController,
@@ -66,11 +67,19 @@ export function mountPreview(root: HTMLElement, battle: BattleController,
     },
   }
   const controls = bindControls(canvas, battle, world)
+  let defense: (() => void) | undefined
+  battle.setVisibility((x,z) => {
+    const dx = x - view.x, dz = z - view.z
+    const c = Math.cos(view.yaw), s = Math.sin(view.yaw)
+    return Math.abs(dx*c - dz*s) <= view.distance * canvas.clientWidth / (2*canvas.clientHeight)
+      && Math.abs(dx*s + dz*c) <= view.distance / 2
+  })
   subscribe(event => {
     if (!('scene' in event)) return
     const titles = { sceneStart: 'Сцена', victory: 'Победа', defeat: 'Поражение' }
     status.textContent = titles[event.type] + ' · ' + event.scene
     if (event.type !== 'sceneStart') return
+    if (!defense && event.scene === '1.1') defense = mountDefensePanel(root, battle, subscribe, controls.reset)
     markers.splice(0).forEach(el => el.remove())
   })
   if (import.meta.env.DEV) window.addEventListener('keydown', e => {
@@ -80,6 +89,7 @@ export function mountPreview(root: HTMLElement, battle: BattleController,
   })
 
   return (dt: number) => {
+    defense?.()
     controls.update(dt)
     const w = canvas.clientWidth, h = canvas.clientHeight
     if (!w || !h) return
@@ -104,6 +114,13 @@ export function mountPreview(root: HTMLElement, battle: BattleController,
       ctx.moveTo(-m, i); ctx.lineTo(m, i)
     }
     ctx.stroke()
+    if (battle.defense()?.retreat) {
+      ctx.beginPath()
+      ctx.arc(BANNER.x, BANNER.z, BANNER.radius, 0, Math.PI * 2)
+      ctx.strokeStyle = '#ffd270'
+      ctx.lineWidth = 3 / scale
+      ctx.stroke()
+    }
     const mark = controls.mark()
     if (mark) {
       ctx.beginPath()

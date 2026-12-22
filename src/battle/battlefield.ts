@@ -4,6 +4,9 @@ import { createWorld, MIN_DISTANCE, MAX_DISTANCE } from '../world/world'
 import { START_VIEW } from '../world/cameraPaths'
 import type { BattleController } from './battle'
 import { bindControls } from './orders'
+import { createKhanBanner } from '../models/banners'
+import { BANNER } from './balance'
+import { mountDefensePanel } from './scenes/defensePanel'
 
 // Кольцо повторяет рельеф по обеим кромкам, в том числе на склоне.
 function groundRing(world: WorldApi) {
@@ -58,7 +61,6 @@ export async function mountBattlefield(root: HTMLElement, canvas: HTMLCanvasElem
   const world = createWorld(canvas)
   world.setMood(scene.startsWith('1.') ? 1 : 2)
   await world.ready
-  // До сценариев Б5–Б7 тестовые войска стоят в центре карты.
   const start = START_VIEW[scene.startsWith('1.') ? '1.1' : '2.4']
   const aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight)
   const controls = bindControls(canvas, battle, world, {
@@ -67,6 +69,16 @@ export async function mountBattlefield(root: HTMLElement, canvas: HTMLCanvasElem
   })
   const rings = Array.from({ length: 8 }, () => groundRing(world))
   const marker = groundRing(world)
+  battle.setVisibility((x, z) => world.toScreen(x, z).visible)
+  const defense = scene === '1.1' ? mountDefensePanel(root, battle, subscribe, controls.reset) : null
+  const banner = defense ? createKhanBanner('#12789a', '#ffda73') : null
+  const rally = defense ? groundRing(world) : null
+  if (banner) {
+    banner.position.set(BANNER.x, world.heightAt(BANNER.x, BANNER.z), BANNER.z)
+    banner.scale.setScalar(1.45)
+    banner.visible = false
+    world.scene.add(banner)
+  }
   const buttons = new Map<number, HTMLButtonElement>()
   const titles = { archer: 'Садақшылар', spear: 'Найзагерлер', batyr: 'Батырлар' }
   pause.disabled = false
@@ -77,8 +89,13 @@ export async function mountBattlefield(root: HTMLElement, canvas: HTMLCanvasElem
     const title = { sceneStart: 'Қазақ хандығы', victory: 'Победа', defeat: 'Поражение' }
     status.textContent = '1465　·　' + title[event.type] + '　/　' + event.scene
     if (event.type === 'sceneStart') {
+      pause.disabled = false
+      if (banner) banner.visible = false
+      rally?.hide()
       buttons.clear()
       bar.replaceChildren()
+    } else {
+      pause.disabled = true
     }
   })
   if (import.meta.env.DEV) window.addEventListener('keydown', e => {
@@ -88,6 +105,12 @@ export async function mountBattlefield(root: HTMLElement, canvas: HTMLCanvasElem
   })
 
   return (dt: number) => {
+    defense?.()
+    if (banner && !banner.visible && battle.defense()?.retreat) {
+      banner.visible = true
+      rally?.place(BANNER.x, BANNER.z, BANNER.radius)
+      controls.focus(BANNER.x, BANNER.z / 2)
+    }
     controls.update(dt)
     const units = battle.squads()
     world.sync(units, battle.carts())

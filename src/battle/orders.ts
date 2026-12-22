@@ -64,6 +64,8 @@ export function bindControls(field: HTMLElement, battle: BattleController,
   }, { signal })
   return {
     update: camera.update,
+    reset() { mark = null; camera.reset() },
+    focus: camera.focus,
     mark: () => mark && mark.until > performance.now() ? mark : null,
     dispose: () => lifecycle.abort(),
   }

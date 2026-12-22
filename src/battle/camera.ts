@@ -43,6 +43,17 @@ export function cameraControls(field: HTMLElement, world: Pick<WorldApi, 'setCam
   const axis = (a: string, b: string) => Number(keys.has(a)) - Number(keys.has(b))
   world.setCamera(view)
   return {
+    reset() {
+      keys.clear()
+      clear()
+      Object.assign(view, setup?.start ?? { x: 0, z: 0, distance: CAMERA.initial, yaw: 0 })
+      world.setCamera(view)
+    },
+    focus(x: number, z: number) {
+      clear()
+      Object.assign(view, { x, z, yaw: 0, distance: CAMERA.initial })
+      world.setCamera(view)
+    },
     press(code: string) { keys.add(code) },
     update(dt: number) {
       const x = axis('ArrowRight', 'ArrowLeft') || edgeX

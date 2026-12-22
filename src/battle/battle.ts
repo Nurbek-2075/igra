@@ -1,6 +1,7 @@
-import type { BattleApi, GameEvent, SceneId, SquadKind, SquadState } from '../core/types'
+import type { BattleApi, GameEvent, Progress, SceneId, SquadKind, SquadState } from '../core/types'
+import { createDefense, type Defense } from './scenes/s11'
 import { createEnemyAI, separateSquads, spawnWave, type Visible } from './enemyAI'
-import { MAP_HALF_SIZE, stats, TICKS_PER_SECOND } from './balance'
+import { MAP_HALF_SIZE, RETRY_HP, stats, TICKS_PER_SECOND } from './balance'
 import { openingSquads } from './scenes'
 import { createCombat } from './combat'
 
@@ -8,6 +9,9 @@ interface Point { x: number; z: number }
 
 // Дополнительные команды нужны только управлению и стенду Б1.
 export interface BattleController extends BattleApi {
+  defense(): Readonly<Defense> | undefined
+  setVisibility(test: Visible): void
+  retry(): boolean
   moveTo(point: Point): boolean
   attack(id: number): boolean
   spawnWave(kinds: readonly SquadKind[], visible: Visible): boolean
@@ -26,6 +30,20 @@ export function createBattle(emit: (event: GameEvent) => void): BattleController
   let ticks = 0
   let combat = createCombat()
   let think = createEnemyAI()
+  let defense: ReturnType<typeof createDefense> | undefined
+  let retryProgress: Progress | undefined
+  let progress: Progress
+  let visible: Visible = (x,z) => Math.abs(x) < 70 && Math.abs(z) < 50
+
+  function finish(type: 'victory' | 'defeat') {
+    if (!active) return
+    const scene = active
+    active = null
+    if (type === 'defeat' && scene === '1.1') {
+      retryProgress = { ...progress, retries: progress.retries + 1 }
+    }
+    emit({ type, scene })
+  }
 
   function step() {
     for (const unit of units) {
@@ -66,13 +84,20 @@ export function createBattle(emit: (event: GameEvent) => void): BattleController
       if (unit.mode === 'dead' || unit.mode === 'flee') attacks.delete(unit.id)
       if (unit.mode === 'dead') selected.delete(unit.id)
     }
+    const result = defense?.step(units, visible)
+    if (result) finish(result)
   }
 
   return {
-    start(scene, _progress) {
+    start(scene, initial) {
       active = scene
+      progress = { ...initial, scene }
+      retryProgress = undefined
+      defense = scene === '1.1' ? createDefense(initial.retries) : undefined
       units = openingSquads()
-      combat = createCombat()
+      const allyHp = defense && initial.retries > 0 ? RETRY_HP : 1
+      for (const u of units) if (u.side === 'khanate') u.health *= allyHp
+      combat = createCombat(allyHp)
       think = createEnemyAI()
       selected.clear()
       orders.clear()
@@ -80,6 +105,13 @@ export function createBattle(emit: (event: GameEvent) => void): BattleController
       paused = false
       ticks = 0
       emit({ type: 'sceneStart', scene })
+    },
+    defense: () => defense?.state,
+    setVisibility(test) { visible = test },
+    retry() {
+      if (!retryProgress) return false
+      this.start('1.1', retryProgress)
+      return true
     },
     squads: () => units,
     spawnWave: (kinds, visible) => !!active && !paused && spawnWave(units, kinds, visible),
@@ -124,16 +156,11 @@ export function createBattle(emit: (event: GameEvent) => void): BattleController
     update(dt) {
       if (!active || paused || !Number.isFinite(dt) || dt <= 0) return
       ticks += dt * TICKS_PER_SECOND
-      while (ticks >= 1 - 1e-9) {
-        step()
+      while (active && !paused && ticks >= 1 - 1e-9) {
         ticks--
+        step()
       }
     },
-    finish(type) {
-      if (!active) return
-      const scene = active
-      active = null
-      emit({ type, scene })
-    },
+    finish,
   }
 }

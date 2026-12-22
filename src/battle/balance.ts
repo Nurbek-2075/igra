@@ -17,6 +17,14 @@ export const SEPARATION_PASSES = 6
 export const PICK_RADIUS = 8
 export const CAMERA = { min: 40, max: 320, initial: 100, speed: 0.75, rotation: 1.6, edge: 16, zoom: 0.0018 }
 export const MARK_DURATION = 650
+export const DEFENSE_SECONDS = 90
+export const REINFORCEMENT_FRONT = -64
+export const BANNER = { x: 0, z: 48, radius: 8 }
+export const RETRY_HP = 1.2
+export const REINFORCEMENTS = [
+  { at: 30, kinds: ['spear', 'batyr'] },
+  { at: 60, kinds: ['spear', 'spear', 'batyr'] },
+] as const
 
 export const stats = {
   archer: { hp: 40, speed: 14, damage: 3, range: 50 },

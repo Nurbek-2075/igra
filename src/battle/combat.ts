@@ -27,7 +27,7 @@ interface Incoming {
   source: SquadState
 }
 
-export function createCombat() {
+export function createCombat(allyHp = 1) {
   const fleeing = new Map<number, number>()
   const nextSearch = new Map<number, number>()
   const hits = new Map<number, Incoming>()
@@ -75,7 +75,7 @@ export function createCombat() {
       if (u.mode === 'dead') continue
       const hit = hits.get(u.id)
       if (hit) {
-        const hp = stats[u.kind].hp * (u.side === 'enemy' ? ENEMY_HP : 1)
+        const hp = stats[u.kind].hp * (u.side === 'enemy' ? ENEMY_HP : allyHp)
         // Исключаем дробный остаток на границе гибели бойца.
         u.health = Math.max(0, u.health - hit.damage)
         u.alive = Math.ceil(Math.max(0, u.health - 1e-9) / hp)
