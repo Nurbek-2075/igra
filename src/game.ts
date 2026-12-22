@@ -147,7 +147,8 @@ export function startGame(app: HTMLElement, canvas: HTMLCanvasElement, first: Sc
     onTutorial: () => {
       tutorialMode = true
       voices.stop()
-      startNew()
+      // Обучение тоже начинается с пролога: flow.startNew сначала показывает ролик.
+      flow.startNew()
     },
     startWithTutorial: (scene, progress) =>
       scene === '1.1' && (tutorialMode || (progress.retries === 0 && tutStore.getItem(TUT_KEY) !== '1')),
