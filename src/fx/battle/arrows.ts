@@ -2,6 +2,8 @@ import * as THREE from 'three';
 
 export const ARROW_POOL = 400;
 export const ARROWS_PER_VOLLEY = 20;
+/** Сколько воткнувшихся стрел может торчать из земли. */
+export const STUCK_POOL = 700;
 
 const SHOOTER_SPREAD = 4;
 const TARGET_SPREAD = 5;
@@ -23,6 +25,9 @@ export interface ArrowSample {
 
 export class Arrows {
   readonly mesh: THREE.InstancedMesh;
+  /** Стрелы, воткнувшиеся в землю: остаются до конца сцены. */
+  readonly stuck: THREE.InstancedMesh;
+  private stuckAt = 0;
 
   private readonly geometry: THREE.BoxGeometry;
   private readonly material: THREE.MeshBasicMaterial;
@@ -63,6 +68,9 @@ export class Arrows {
     this.mesh.frustumCulled = false;
     this.mesh.castShadow = false;
     this.mesh.receiveShadow = false;
+    this.stuck = new THREE.InstancedMesh(this.geometry, new THREE.MeshStandardMaterial({ color: 0xb59a6a, roughness: 0.8 }), STUCK_POOL);
+    this.stuck.frustumCulled = false;
+    this.stuck.count = 0;
     this.clear();
   }
 
@@ -147,6 +155,8 @@ export class Arrows {
         this.active[i] = 0;
         this.count--;
         this.hideInstance(i);
+        // Часть стрел втыкается в землю наклонно, по направлению полёта.
+        if (this.nextRand() < 0.55) this.plant(this.sx[i] + this.dx[i], this.sy[i] + this.dy[i], this.sz[i] + this.dz[i], this.dx[i], this.dy[i] - 4 * this.arc[i], this.dz[i]);
         dirty = true;
         continue;
       }
@@ -214,7 +224,25 @@ export class Arrows {
     return ARROW_POOL;
   }
 
+  private plant(x: number, y: number, z: number, vx: number, vy: number, vz: number): void {
+    this.dir.set(vx, vy, vz);
+    if (this.dir.lengthSq() < 1e-8) return;
+    this.dir.normalize();
+    this.quat.setFromUnitVectors(this.forward, this.dir);
+    // Наконечник уходит в землю на треть древка.
+    this.pos.set(x, y - 0.25, z).addScaledVector(this.dir, -0.25);
+    this.matrix.compose(this.pos, this.quat, this.scale);
+    this.stuck.setMatrixAt(this.stuckAt, this.matrix);
+    this.stuckAt = (this.stuckAt + 1) % STUCK_POOL;
+    this.stuck.count = Math.min(STUCK_POOL, Math.max(this.stuck.count, this.stuckAt || STUCK_POOL));
+    this.stuck.instanceMatrix.needsUpdate = true;
+  }
+
   clear(): void {
+    if (this.stuck) {
+      this.stuck.count = 0;
+      this.stuckAt = 0;
+    }
     this.active.fill(0);
     this.count = 0;
     this.cursor = 0;

@@ -9,8 +9,10 @@ const lin = (hex: number) => new THREE.Color(hex);
 /** Палитра из раздела 10 ТЗ: у ханства небесно-голубой, у врага тёмно-серый и бордовый. */
 const OWN = [lin(0x3aa0d8), lin(0x2f8fc9), lin(0x55b4e4)];
 const ENEMY = [lin(0x7c1a26), lin(0x651420), lin(0x3c3a40)];
-/** Павший лежит столько секунд и исчезает. */
-const LIE = 4;
+/** Павший лежит столько секунд и исчезает: поле боя заполняется, как в больших сражениях. */
+const LIE = 24;
+/** Сколько щитов и копий павших может лежать на поле. */
+const DEBRIS = 600;
 const FADE = 0.28;
 
 interface Soldier extends Figure {
@@ -20,6 +22,11 @@ interface Soldier extends Figure {
   speed: number;
   dead: number;
   slot: number;
+  /** Скорость отброса от удара конницы, затухает. */
+  kx: number;
+  kz: number;
+  /** Свой ритм выпадов в рукопашной. */
+  phase: number;
 }
 
 interface Troop {
@@ -59,11 +66,59 @@ export class Army {
   private readonly troops = new Map<number, Troop>();
   private readonly fallen: { crowd: Crowd; man: Soldier }[] = [];
   private readonly random = seededRandom(7);
+  /** Щиты и копья павших на земле. */
+  private readonly debris: THREE.InstancedMesh;
+  private readonly spears: THREE.InstancedMesh;
+  private debrisAt = 0;
+  private spearAt = 0;
 
   constructor(units: Record<UnitName, BakedUnit>) {
     // Запас под масштабные битвы (например, 1.1 с отрядами по 30 воинов и волнами подкреплений) + павшие.
     this.crowds = { archer: new Crowd(units.archer, 480), spear: new Crowd(units.spear, 480), batyr: new Crowd(units.batyr, 480) };
     for (const c of Object.values(this.crowds)) this.group.add(c.group);
+    const shield = new THREE.CylinderGeometry(0.42, 0.42, 0.05, 14);
+    this.debris = new THREE.InstancedMesh(shield, new THREE.MeshStandardMaterial({ roughness: 0.7, metalness: 0.15 }), DEBRIS);
+    const spear = new THREE.CylinderGeometry(0.025, 0.025, 2.6, 5);
+    spear.rotateZ(Math.PI / 2);
+    this.spears = new THREE.InstancedMesh(spear, new THREE.MeshStandardMaterial({ color: 0x6b5238, roughness: 0.9 }), DEBRIS);
+    for (const m of [this.debris, this.spears]) {
+      m.count = 0;
+      m.frustumCulled = false;
+      m.receiveShadow = true;
+      this.group.add(m);
+    }
+  }
+
+  /**
+   * Удар конной атаки: воинов цели отбрасывает от атакующих, передние ряды — сильнее.
+   * Только картинка: расчёт боя не меняется, воины потом сами возвращаются в строй.
+   */
+  impact(chargerId: number): void {
+    const c = this.troops.get(chargerId);
+    if (!c) return;
+    let target = c.state.targetId === null ? undefined : this.troops.get(c.state.targetId);
+    if (!target) {
+      let best = 22;
+      for (const t of this.troops.values()) {
+        if (t.state.side === c.state.side) continue;
+        const d = Math.hypot(t.showX - c.showX, t.showZ - c.showZ);
+        if (d < best) { best = d; target = t; }
+      }
+    }
+    if (!target) return;
+    const dx = target.showX - c.showX, dz = target.showZ - c.showZ;
+    const d = Math.hypot(dx, dz) || 1;
+    const nx = dx / d, nz = dz / d;
+    let near = Infinity;
+    for (const m of target.men) near = Math.min(near, (m.x - c.showX) * nx + (m.z - c.showZ) * nz);
+    const power = c.state.kind === 'batyr' ? 11 : 6;
+    for (const m of target.men) {
+      const depth = (m.x - c.showX) * nx + (m.z - c.showZ) * nz - near;
+      const k = power * Math.max(0.15, 1 - depth / 7) * (0.7 + this.random() * 0.6);
+      const side = (this.random() - 0.5) * 0.8;
+      m.kx += (nx - nz * side) * k;
+      m.kz += (nz + nx * side) * k;
+    }
   }
 
   /** Показывать только часть воинов. Лишние просто исчезают: они не погибли. */
@@ -102,6 +157,32 @@ export class Army {
   clear(): void {
     this.troops.clear();
     this.fallen.length = 0;
+    this.debris.count = this.spears.count = 0;
+    this.debrisAt = this.spearAt = 0;
+  }
+
+  /** Рядом с павшим остаются щит или копьё и лежат до конца сцены. */
+  private drop(s: SquadState, man: Soldier): void {
+    const r = this.random;
+    const m4 = new THREE.Matrix4();
+    const a = r() * Math.PI * 2;
+    const x = man.x + Math.cos(a) * (0.6 + r()), z = man.z + Math.sin(a) * (0.6 + r());
+    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler((r() - 0.5) * 0.25, r() * Math.PI * 2, (r() - 0.5) * 0.25));
+    if (s.kind === 'spear' && r() < 0.6) {
+      m4.compose(new THREE.Vector3(x, heightAt(x, z) + 0.05, z), q, new THREE.Vector3(1, 1, 1));
+      this.spears.setMatrixAt(this.spearAt, m4);
+      this.spearAt = (this.spearAt + 1) % DEBRIS;
+      this.spears.count = Math.min(DEBRIS, Math.max(this.spears.count, this.spearAt || DEBRIS));
+      this.spears.instanceMatrix.needsUpdate = true;
+      return;
+    }
+    m4.compose(new THREE.Vector3(x, heightAt(x, z) + 0.04, z), q, new THREE.Vector3(1, 1, 1));
+    this.debris.setMatrixAt(this.debrisAt, m4);
+    this.debris.setColorAt(this.debrisAt, s.side === 'khanate' ? new THREE.Color(0x2f86b8) : new THREE.Color(r() < 0.5 ? 0x6a1822 : 0x3a3640));
+    this.debrisAt = (this.debrisAt + 1) % DEBRIS;
+    this.debris.count = Math.min(DEBRIS, Math.max(this.debris.count, this.debrisAt || DEBRIS));
+    this.debris.instanceMatrix.needsUpdate = true;
+    if (this.debris.instanceColor) this.debris.instanceColor.needsUpdate = true;
   }
 
   update(dt: number, camera: THREE.Vector3): void {
@@ -150,7 +231,7 @@ export class Army {
     return {
       x, z, y: heightAt(x, z), yaw: s.facing, scale: 0.95 + r() * 0.1, clip: 'idle', time: r(), from: 0, blend: 0,
       tint: palette[Math.floor(r() * palette.length)], shade: (s.side === 'khanate' ? 1.02 : 0.82) + (r() - 0.5) * 0.24,
-      offX, offZ, rate: 0.88 + r() * 0.24, speed: 0, dead: 0, slot: i,
+      offX, offZ, rate: 0.8 + r() * 0.4, speed: 0, dead: 0, slot: i, kx: 0, kz: 0, phase: r() * Math.PI * 2,
     };
   }
 
@@ -161,7 +242,12 @@ export class Army {
     man.blend = 1;
     man.clip = 'death';
     man.time = 0;
+    // Падают по-разному: чуть развёрнуты и не в такт.
+    man.yaw += (this.random() - 0.5) * 1.3;
+    man.kx *= 0.4;
+    man.kz *= 0.4;
     this.fallen.push({ crowd, man });
+    this.drop(t.state, man);
   }
 
   /**
@@ -242,13 +328,28 @@ export class Army {
         const reach = Math.max(0, Math.min(d / 2 - 1.2, 6));
         gx += ((ex - gx) / d) * reach + m.offX * 4.5;
         gz += ((ez - gz) / d) * reach + m.offZ * 4.5;
+        // Выпад и отход в такт удару, шаг в сторону — пары кружат, а не стоят столбами.
+        const beat = m.time * Math.PI * 2 + m.phase;
+        const lunge = Math.sin(beat) * 0.75;
+        const circle = Math.cos(beat * 0.5 + m.phase) * 0.55;
+        gx += ((ex - gx) / d) * lunge - ((ez - gz) / d) * circle;
+        gz += ((ez - gz) / d) * lunge + ((ex - gx) / d) * circle;
         face = Math.atan2(foe.x - m.x, foe.z - m.z);
       } else if (s.mode === 'fight' && enemy) face = Math.atan2(enemy.lastX - m.x, enemy.lastZ - m.z);
 
+      // Отброс от удара конницы: летят назад, потом сами возвращаются в строй.
+      const knock = Math.hypot(m.kx, m.kz);
+      if (knock > 0.05) {
+        m.x += m.kx * dt;
+        m.z += m.kz * dt;
+        const fade = Math.exp(-dt * 3.2);
+        m.kx *= fade;
+        m.kz *= fade;
+      }
       const dx = gx - m.x;
       const dz = gz - m.z;
       const d = Math.hypot(dx, dz);
-      const want = Math.min(top, d * 5.5 * m.rate);
+      const want = Math.min(top, d * 5.5 * m.rate) * (knock > 2 ? 0.15 : 1);
       m.speed += (want - m.speed) * (1 - Math.exp(-dt * 8));
       const step = Math.min(d, m.speed * dt);
       if (d > 1e-4) {

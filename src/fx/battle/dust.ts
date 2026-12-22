@@ -28,6 +28,7 @@ export class Dust {
   private readonly rotSpeed = new Float32Array(DUST_POOL);
 
   private readonly timers = new Map<number, number>();
+  private puffSeed = 0;
   private readonly matrix = new THREE.Matrix4();
   private readonly pos = new THREE.Vector3();
   private readonly quat = new THREE.Quaternion();
@@ -166,7 +167,13 @@ export class Dust {
         const groundY = heightAt(cx, cz);
 
         for (let k = 0; k < spawns; k++) {
-          this.spawnPuff(cx, groundY, cz);
+          // Облачка по всему строю, а не из одной точки: за конницей тянется шлейф.
+          this.puffSeed = (this.puffSeed + 0.618034) % 1;
+          const a = this.puffSeed * Math.PI * 2 * 7.0;
+          const r = 1.5 + ((this.puffSeed * 13.7) % 1) * 4.5;
+          const px = cx + Math.cos(a) * r;
+          const pz = cz + Math.sin(a) * r;
+          this.spawnPuff(px, heightAt(px, pz), pz);
         }
         dirty = true;
       }

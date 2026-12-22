@@ -32,7 +32,7 @@ export function createBattleFx(
   const dust = new Dust();
   const sparks = new Sparks();
 
-  group.add(arrows.mesh, dust.mesh, sparks.mesh);
+  group.add(arrows.mesh, arrows.stuck, dust.mesh, sparks.mesh);
   world.scene.add(group);
 
   // Bound once at creation time to preserve `this` and avoid per-frame allocations.

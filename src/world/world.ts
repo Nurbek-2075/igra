@@ -246,7 +246,11 @@ export class World implements WorldApi {
 
   /** События игры. Удар конницы слегка трясёт камеру, новый бой убирает павших прошлого. */
   handleEvent(event: GameEvent): void {
-    if (event.type === 'charge') this.shake = Math.min(1, this.shake + 0.6);
+    if (event.type === 'charge') {
+      this.shake = Math.min(1, this.shake + 0.6);
+      // Удар конной атаки: ряды цели отбрасывает.
+      this.army?.impact(event.squadId);
+    }
     if (event.type === 'sceneStart') {
       this.army?.clear();
       this.cartFires.clear();

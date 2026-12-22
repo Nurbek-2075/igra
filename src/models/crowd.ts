@@ -56,6 +56,13 @@ export class Crowd {
           float team = texture2D(uMask, vMapUv).g;
           float tone = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
           diffuseColor.rgb = mix(mix(diffuseColor.rgb, vec3(tone), 0.22) * 1.6, vTeam.rgb * (0.4 + tone * 1.5), team) * vTeam.a;`,
+        )
+        // Подсветка контура: силуэты воинов и коней читаются на фоне степи.
+        .replace(
+          '#include <opaque_fragment>',
+          `float rim = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 3.0);
+          outgoingLight += vec3(0.55, 0.6, 0.7) * rim * 0.22 * (0.6 + 0.4 * diffuseColor.r);
+          #include <opaque_fragment>`,
         );
     };
     this.material.customProgramCacheKey = () => 'igra-crowd';
