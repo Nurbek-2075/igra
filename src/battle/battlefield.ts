@@ -5,6 +5,7 @@ import { START_VIEW } from '../world/cameraPaths'
 import type { BattleController } from './battle'
 import { bindControls } from './orders'
 import { createKhanBanner } from '../models/banners'
+import { createBattleFx } from '../fx/battle'
 import { BANNER, CARAVAN_END } from './balance'
 import { mountDefensePanel } from './scenes/defensePanel'
 import { mountCaravanPanel } from './scenes/caravanPanel'
@@ -40,10 +41,11 @@ function groundRing(world: WorldApi) {
 }
 
 /**
- * Поле боя на карте: камера, приказы, круги под отрядами, знамя отхода.
- * Карточки, пауза, таймер и итоги рисует интерфейс Участника 3 (src/ui).
+ * Поле боя на карте: камера, приказы, круги под отрядами, знамя отхода и цель каравана.
+ * Карточки, пауза, таймер, метки повозок и итоги рисует интерфейс Участника 3 (src/ui).
  */
-export function createField(root: HTMLElement, canvas: HTMLCanvasElement, battle: BattleController, world: World) {
+export function createField(root: HTMLElement, canvas: HTMLCanvasElement, battle: BattleController, world: World,
+  subscribe?: (listener: (event: GameEvent) => void) => void) {
   const rings = Array.from({ length: 8 }, () => groundRing(world))
   const marker = groundRing(world)
   const rally = groundRing(world)
@@ -52,16 +54,24 @@ export function createField(root: HTMLElement, canvas: HTMLCanvasElement, battle
   banner.scale.setScalar(1.45)
   banner.visible = false
   world.scene.add(banner)
+  const fx = createBattleFx(world, () => battle.squads())
+  subscribe?.(fx.handleEvent)
   battle.setVisibility((x, z) => world.toScreen(x, z).visible)
 
   let controls: ReturnType<typeof bindControls> | null = null
-  // Панелям боя сообщаем только о начале: потери, победу и поражение показывает интерфейс.
+  const startView = (scene: SceneId) => {
+    const start = START_VIEW[scene]
+    const aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight)
+    return { ...start, distance: Math.min(MAX_DISTANCE, Math.max(start.distance, 144 / aspect)) }
+  }
+  // Панели 1.1 нужны только начала боя: победу и поражение показывает интерфейс.
   const panels: ((event: GameEvent) => void)[] = []
   const listen = (listener: (event: GameEvent) => void) => { panels.push(listener) }
   const defense = mountDefensePanel(root, battle, listen, () => controls?.reset())
+  // В 1.2 от панели остаются счёт погонь и кнопка «К каравану», остальное скрыто в src/game.css.
   const caravan = mountCaravanPanel(root, battle, listen, () => controls?.reset(), (x, z) => controls?.focus(x, z))
-  const panel = root.querySelector<HTMLElement>('#defense')!
   const caravanPanel = root.querySelector<HTMLElement>('#caravan')!
+  const panel = root.querySelector<HTMLElement>('#defense')!
   panel.hidden = true
 
   function end() {
@@ -70,22 +80,20 @@ export function createField(root: HTMLElement, canvas: HTMLCanvasElement, battle
     for (const ring of [...rings, marker, rally]) ring.hide()
     banner.visible = false
     panel.hidden = caravanPanel.hidden = true
+    fx.clear()
   }
 
   return {
     /** Бой начался или начался заново. Вызывать после battle.start. */
     begin(scene: SceneId) {
       end()
-      const start = START_VIEW[scene]
-      const aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight)
       controls = bindControls(canvas, battle, world, {
-        start: { ...start, distance: Math.min(MAX_DISTANCE, Math.max(start.distance, 144 / aspect)) },
+        start: startView(scene),
         min: MIN_DISTANCE, max: MAX_DISTANCE,
       })
       for (const tell of panels) tell({ type: 'sceneStart', scene })
       // Приказ отходить появится через 90 секунд.
       panel.hidden = true
-      if (battle.caravan()) rally.place(CARAVAN_END, 0, 10)
     },
     /** Игрок ушёл с поля: приказы больше не принимаются. */
     end,
@@ -93,11 +101,19 @@ export function createField(root: HTMLElement, canvas: HTMLCanvasElement, battle
       if (!controls) return
       defense()
       caravan()
-      if (!banner.visible && battle.defense()?.retreat) {
-        banner.visible = true
-        panel.hidden = false
-        rally.place(BANNER.x, BANNER.z, BANNER.radius)
-        controls.focus(BANNER.x, BANNER.z / 2)
+      if (battle.defense()?.retreat) {
+        if (!banner.visible) {
+          banner.visible = true
+          panel.hidden = false
+          rally.place(BANNER.x, BANNER.z, BANNER.radius)
+          controls.focus(BANNER.x, BANNER.z / 2)
+        }
+      } else if (battle.caravan()) {
+        banner.visible = false
+        rally.place(CARAVAN_END, 0, 10)
+      } else {
+        banner.visible = false
+        rally.hide()
       }
       controls.update(dt)
       const chosen = battle.squads().filter(u => battle.isSelected(u.id))
@@ -110,6 +126,7 @@ export function createField(root: HTMLElement, canvas: HTMLCanvasElement, battle
       const mark = controls.mark()
       if (mark) marker.place(mark.x, mark.z, mark.attack ? 6 : 2, mark.attack)
       else marker.hide()
+      fx.update(battle.isPaused() ? 0 : dt)
     },
   }
 }

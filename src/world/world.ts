@@ -324,10 +324,15 @@ export class World implements WorldApi {
     flight.done();
   }
 
+  /** Женщины только в толпе: если их модель не пришла, стоят обычные люди. */
+  private bake(name: UnitName): Promise<BakedUnit> {
+    return name === 'women' ? bakeUnit(name).catch(() => bakeUnit('people')) : bakeUnit(name);
+  }
+
   private async loadModels(): Promise<void> {
     try {
       const names: UnitName[] = ['archer', 'spear', 'batyr', 'khan', 'people', 'women', 'horse'];
-      const units = Object.fromEntries(await Promise.all(names.map(async (n) => [n, await bakeUnit(n)]))) as Record<UnitName, BakedUnit>;
+      const units = Object.fromEntries(await Promise.all(names.map(async (n) => [n, await this.bake(n)]))) as Record<UnitName, BakedUnit>;
       const army = new Army(units);
       const khans = new Khans(units.khan);
       const carts = new Carts(units.horse, units.people);

@@ -23,7 +23,7 @@ import { createWorld } from './world/world'
 
 const FIGHTS: readonly SceneId[] = ['1.1', '1.2', '2.2', '2.4']
 /** Сцены, где бой сам доходит до победы и поражения. В остальных пока остаются временные кнопки. */
-const FINISHED: readonly SceneId[] = ['1.1', '1.2']
+const FINISHED: readonly SceneId[] = ['1.1', '1.2', '2.2', '2.4']
 
 export function startGame(app: HTMLElement, canvas: HTMLCanvasElement, first: SceneId | null,
   subscribe: (listener: (event: GameEvent) => void) => void) {
@@ -56,7 +56,7 @@ export function startGame(app: HTMLElement, canvas: HTMLCanvasElement, first: Sc
   subscribe(event => world.handleEvent(event))
   // О начале сцены сообщает Flow, второе такое же событие от боя не нужно.
   const battle = createBattle(event => { if (event.type !== 'sceneStart') emit(event) })
-  const field = createField(app, canvas, battle, world)
+  const field = createField(app, canvas, battle, world, subscribe)
 
   const screens = new Screens({
     root: ui,
@@ -75,7 +75,9 @@ export function startGame(app: HTMLElement, canvas: HTMLCanvasElement, first: Sc
   on('victory', e => {
     if (e.scene !== flow.scene) return
     const carts = battle.carts()
-    flow.victory(e.scene === '1.2' && carts.length ? { saved: savedFromCarts(carts) } : {})
+    if (e.scene === '1.2' && carts.length) flow.victory({ saved: savedFromCarts(carts) })
+    else if (e.scene === '2.2') flow.victory({ skirmishesWon: battle.skirmish()?.won ?? 2 })
+    else flow.victory({})
   })
   on('defeat', e => { if (e.scene === flow.scene) flow.defeat() })
 

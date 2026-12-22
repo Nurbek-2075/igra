@@ -13,6 +13,9 @@ function prepareHorn() {
   window.addEventListener('pointerdown', unlock)
   window.addEventListener('keydown', unlock)
   return () => {
+    try {
+      if (localStorage.getItem('kh1465.muted') === '1') return
+    } catch { /* без доступа к хранилищу */ }
     if (!audio || audio.state !== 'running') return
     const t = audio.currentTime
     const volume = audio.createGain()
@@ -71,8 +74,10 @@ export function mountDefensePanel(root: HTMLElement, battle: BattleController,
   }
   subscribe(event => {
     if (!('scene' in event)) return
-    if (event.type === 'sceneStart') panel.hidden = event.scene !== '1.1'
-    if (event.scene !== '1.1') return
+    if (event.scene !== '1.1') {
+      if (event.type === 'sceneStart') panel.hidden = true
+      return
+    }
     ended = event.type !== 'sceneStart'
     panel.classList.toggle('result', ended)
     last = ''

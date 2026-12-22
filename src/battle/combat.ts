@@ -1,4 +1,5 @@
-import type { CartState, SquadState } from '../core/types'
+import type { CartState, GameEvent, SquadState } from '../core/types'
+import type { Abilities } from './abilities'
 import {
   ADVANTAGE, ENEMY_HP, FLEE_TICKS, MAP_HALF_SIZE, MAX_MORALE,
   MORALE_LOSS_PER_PERCENT, RALLY_MORALE, RECOVERY_PER_SECOND, SOLDIERS,
@@ -8,6 +9,9 @@ import {
 const distance = (a: SquadState, b: SquadState) => Math.hypot(a.x - b.x, a.z - b.z)
 const clamp = (x: number) => Math.max(-MAP_HALF_SIZE, Math.min(MAP_HALF_SIZE, x))
 const emptyTargets: ReadonlyMap<number, number> = new Map()
+const VOLLEY_INTERVAL = 36
+const HIT_INTERVAL = 12
+const CHARGE_INTERVAL = 150
 
 function nearest(unit: SquadState, units: readonly SquadState[]) {
   let target: SquadState | undefined
@@ -28,9 +32,13 @@ interface Incoming {
   source: SquadState
 }
 
-export function createCombat(allyHp = 1) {
+export function createCombat(allyHp = 1, abilities?: Abilities, onEvent?: (event: GameEvent) => void) {
   const fleeing = new Map<number, number>()
   const nextSearch = new Map<number, number>()
+  const nextVolley = new Map<number, number>()
+  const nextHit = new Map<number, number>()
+  const nextCharge = new Map<number, number>()
+  const prevMode = new Map<number, SquadState['mode']>()
   const hits = new Map<number, Incoming>()
   const cartHits = new Map<number, number>()
   let tick = 0
@@ -47,9 +55,17 @@ export function createCombat(allyHp = 1) {
       u.z = clamp(u.z + Math.cos(u.facing) * travel)
     }
 
+    const allyDmgMult = abilities?.allyDamageMultiplier() ?? 1
+    const allyTakenMult = abilities?.allyDamageTakenMultiplier() ?? 1
+    const allyRecovery = abilities?.allyMoraleRecovery() ?? RECOVERY_PER_SECOND
+
     // Сначала фиксируем все удары по составу войск на начало шага.
     for (const u of units) {
-      if (u.mode === 'dead' || u.mode === 'flee' || u.mode === 'move') continue
+      const wasMode = prevMode.get(u.id)
+      if (u.mode === 'dead' || u.mode === 'flee' || u.mode === 'move') {
+        prevMode.set(u.id, u.mode)
+        continue
+      }
       if (u.side === 'enemy') {
         const cartId = cartTargets.get(u.id)
         if (cartId !== undefined) {
@@ -60,10 +76,15 @@ export function createCombat(allyHp = 1) {
             u.facing = Math.atan2(cart.x - u.x, cart.z - u.z)
             const damage = stats[u.kind].damage * u.alive / TICKS_PER_SECOND
             cartHits.set(cart.id, (cartHits.get(cart.id) ?? 0) + damage)
+            if (onEvent && tick >= (nextHit.get(u.id) ?? 0)) {
+              nextHit.set(u.id, tick + HIT_INTERVAL)
+              onEvent({ type: 'hit', x: cart.x, z: cart.z, kind: u.kind })
+            }
           } else {
             u.targetId = null
             u.mode = 'idle'
           }
+          prevMode.set(u.id, u.mode)
           continue
         }
       }
@@ -81,16 +102,38 @@ export function createCombat(allyHp = 1) {
       if (!target || target.mode === 'dead' || distance(u, target) > stats[u.kind].range + 1e-9) {
         u.targetId = null
         u.mode = 'idle'
+        prevMode.set(u.id, u.mode)
         continue
       }
+      const enteringFight = wasMode === 'move'
       u.mode = 'fight'
       u.targetId = target.id
       u.facing = Math.atan2(target.x - u.x, target.z - u.z)
+      if (onEvent) {
+        if (u.kind === 'batyr' && enteringFight && tick >= (nextCharge.get(u.id) ?? 0)) {
+          nextCharge.set(u.id, tick + CHARGE_INTERVAL)
+          onEvent({ type: 'charge', squadId: u.id })
+        }
+        if (u.kind === 'archer') {
+          if (tick >= (nextVolley.get(u.id) ?? 0)) {
+            nextVolley.set(u.id, tick + VOLLEY_INTERVAL)
+            onEvent({ type: 'volley', fromId: u.id, toId: target.id })
+          }
+        } else if (tick >= (nextHit.get(u.id) ?? 0)) {
+          nextHit.set(u.id, tick + HIT_INTERVAL)
+          onEvent({ type: 'hit', x: target.x, z: target.z, kind: u.kind })
+        }
+      }
       const factor = strongAgainst[u.kind] === target.kind ? ADVANTAGE : 1
-      const damage = stats[u.kind].damage * u.alive * factor / TICKS_PER_SECOND
+      const atkMult = u.side === 'khanate' ? allyDmgMult : 1
+      const defMult = target.side === 'khanate'
+        ? allyTakenMult
+        : (abilities?.enemyDamageTakenMultiplier(target.id) ?? 1)
+      const damage = stats[u.kind].damage * u.alive * factor * atkMult * defMult / TICKS_PER_SECOND
       const hit = hits.get(target.id)
       if (hit) hit.damage += damage
       else hits.set(target.id, { damage, source: u })
+      prevMode.set(u.id, u.mode)
     }
 
     for (const u of units) {
@@ -129,7 +172,8 @@ export function createCombat(allyHp = 1) {
         u.facing = Math.atan2(u.x - hit.source.x, u.z - hit.source.z)
         fleeing.set(u.id, tick + FLEE_TICKS)
       } else if (!hit && u.mode !== 'fight') {
-        u.morale = Math.min(MAX_MORALE, u.morale + RECOVERY_PER_SECOND / TICKS_PER_SECOND)
+        const rec = u.side === 'khanate' ? allyRecovery : RECOVERY_PER_SECOND
+        u.morale = Math.min(MAX_MORALE, u.morale + rec / TICKS_PER_SECOND)
       }
     }
     for (const cart of carts) {
