@@ -1,0 +1,14 @@
+/* Склейка слоёв: 3D-поле снизу, экраны Участника 3 сверху. */
+.field {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+}
+/* Пустое место панели боя не ловит мышь: клик проходит на поле. */
+.ui-root > .layer { pointer-events: none; }
+.stub-controls { pointer-events: auto; }
+/* Зовут к знамени: подсказка про атаку уже мешает. */
+.ui-root:has(~ #defense:not([hidden])) .hints { display: none; }

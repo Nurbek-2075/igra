@@ -1,6 +1,6 @@
 import { DoubleSide, Mesh, MeshBasicMaterial, RingGeometry } from 'three'
 import type { GameEvent, SceneId, WorldApi } from '../core/types'
-import { createWorld, MIN_DISTANCE, MAX_DISTANCE } from '../world/world'
+import { MIN_DISTANCE, MAX_DISTANCE, type World } from '../world/world'
 import { START_VIEW } from '../world/cameraPaths'
 import type { BattleController } from './battle'
 import { bindControls } from './orders'
@@ -38,109 +38,70 @@ function groundRing(world: WorldApi) {
   }
 }
 
-export async function mountBattlefield(root: HTMLElement, canvas: HTMLCanvasElement,
-  battle: BattleController, scene: SceneId, subscribe: (listener: (event: GameEvent) => void) => void) {
-  root.innerHTML = `
-    <style>
-      body{margin:0;overflow:hidden;background:#141f24;color:#fff2d2;font:14px system-ui}
-      canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
-      #app header,#app footer{position:fixed;left:20px;right:20px;display:flex;align-items:center;gap:8px;pointer-events:none}
-      #app header{top:18px;justify-content:space-between}
-      #app footer{bottom:18px;justify-content:center}
-      #app output,#app button{background:#101b22e8;border:1px solid #c39951aa;color:inherit;padding:10px 16px;font:inherit}
-      #app button{pointer-events:auto;cursor:pointer}
-      #app button:hover,#app button[aria-pressed=true]{border-color:#ffda79;color:#ffda79;background:#282419}
-      #app button:disabled{opacity:.55;cursor:default}
-    </style>
-    <header><output>1465 · Загрузка войска…</output><button disabled>Пауза</button></header>
-    <footer></footer>`
-  root.prepend(canvas)
-  const status = root.querySelector('output')!
-  const pause = root.querySelector('button')!
-  const bar = root.querySelector('footer')!
-  const world = createWorld(canvas)
-  world.setMood(scene.startsWith('1.') ? 1 : 2)
-  await world.ready
-  const start = START_VIEW[scene.startsWith('1.') ? '1.1' : '2.4']
-  const aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight)
-  const controls = bindControls(canvas, battle, world, {
-    start: { ...start, distance: Math.min(MAX_DISTANCE, Math.max(start.distance, 144 / aspect)) },
-    min: MIN_DISTANCE, max: MAX_DISTANCE,
-  })
+/**
+ * Поле боя на карте: камера, приказы, круги под отрядами, знамя отхода.
+ * Карточки, пауза, таймер и итоги рисует интерфейс Участника 3 (src/ui).
+ */
+export function createField(root: HTMLElement, canvas: HTMLCanvasElement, battle: BattleController, world: World) {
   const rings = Array.from({ length: 8 }, () => groundRing(world))
   const marker = groundRing(world)
+  const rally = groundRing(world)
+  const banner = createKhanBanner('#12789a', '#ffda73')
+  banner.position.set(BANNER.x, world.heightAt(BANNER.x, BANNER.z), BANNER.z)
+  banner.scale.setScalar(1.45)
+  banner.visible = false
+  world.scene.add(banner)
   battle.setVisibility((x, z) => world.toScreen(x, z).visible)
-  const defense = scene === '1.1' ? mountDefensePanel(root, battle, subscribe, controls.reset) : null
-  const banner = defense ? createKhanBanner('#12789a', '#ffda73') : null
-  const rally = defense ? groundRing(world) : null
-  if (banner) {
-    banner.position.set(BANNER.x, world.heightAt(BANNER.x, BANNER.z), BANNER.z)
-    banner.scale.setScalar(1.45)
-    banner.visible = false
-    world.scene.add(banner)
-  }
-  const buttons = new Map<number, HTMLButtonElement>()
-  const titles = { archer: 'Садақшылар', spear: 'Найзагерлер', batyr: 'Батырлар' }
-  pause.disabled = false
-  pause.onclick = () => { battle.setPaused(!battle.isPaused()); pause.blur() }
-  subscribe(event => {
-    world.handleEvent(event)
-    if (!('scene' in event)) return
-    const title = { sceneStart: 'Қазақ хандығы', victory: 'Победа', defeat: 'Поражение' }
-    status.textContent = '1465　·　' + title[event.type] + '　/　' + event.scene
-    if (event.type === 'sceneStart') {
-      pause.disabled = false
-      if (banner) banner.visible = false
-      rally?.hide()
-      buttons.clear()
-      bar.replaceChildren()
-    } else {
-      pause.disabled = true
-    }
-  })
-  if (import.meta.env.DEV) window.addEventListener('keydown', e => {
-    if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return
-    if (e.code === 'KeyV') battle.finish('victory')
-    if (e.code === 'KeyL') battle.finish('defeat')
-  })
 
-  return (dt: number) => {
-    defense?.()
-    if (banner && !banner.visible && battle.defense()?.retreat) {
-      banner.visible = true
-      rally?.place(BANNER.x, BANNER.z, BANNER.radius)
-      controls.focus(BANNER.x, BANNER.z / 2)
-    }
-    controls.update(dt)
-    const units = battle.squads()
-    world.sync(units, battle.carts())
-    let count = 0
-    for (const u of units) {
-      if (u.side !== 'khanate') continue
-      let button = buttons.get(u.id)
-      if (!button) {
-        const card = document.createElement('button')
-        card.onclick = () => { battle.select([u.id]); card.blur() }
-        button = card
-        buttons.set(u.id, button)
-        bar.append(button)
+  let controls: ReturnType<typeof bindControls> | null = null
+  // Панели 1.1 нужны только начала боя: победу и поражение показывает интерфейс.
+  let announce: (event: GameEvent) => void = () => {}
+  const defense = mountDefensePanel(root, battle, listener => { announce = listener }, () => controls?.reset())
+  const panel = root.querySelector<HTMLElement>('#defense')!
+  panel.hidden = true
+
+  function end() {
+    controls?.dispose()
+    controls = null
+    for (const ring of [...rings, marker, rally]) ring.hide()
+    banner.visible = false
+    panel.hidden = true
+  }
+
+  return {
+    /** Бой начался или начался заново. Вызывать после battle.start. */
+    begin(scene: SceneId) {
+      end()
+      const start = START_VIEW[scene]
+      const aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight)
+      controls = bindControls(canvas, battle, world, {
+        start: { ...start, distance: Math.min(MAX_DISTANCE, Math.max(start.distance, 144 / aspect)) },
+        min: MIN_DISTANCE, max: MAX_DISTANCE,
+      })
+      announce({ type: 'sceneStart', scene })
+    },
+    /** Игрок ушёл с поля: приказы больше не принимаются. */
+    end,
+    update(dt: number) {
+      if (!controls) return
+      defense()
+      if (!banner.visible && battle.defense()?.retreat) {
+        banner.visible = true
+        panel.hidden = false
+        rally.place(BANNER.x, BANNER.z, BANNER.radius)
+        controls.focus(BANNER.x, BANNER.z / 2)
       }
-      const text = (count + 1) + '　' + titles[u.kind] + ' · ' + u.alive + '　|　Дух ' + Math.round(u.morale)
-      if (button.textContent !== text) button.textContent = text
-      button.disabled = u.mode === 'dead'
-      button.ariaPressed = String(battle.isSelected(u.id))
-      const ring = rings[count++]
-      if (battle.isSelected(u.id)) {
+      controls.update(dt)
+      const chosen = battle.squads().filter(u => battle.isSelected(u.id))
+      rings.forEach((ring, i) => {
+        const u = chosen[i]
+        if (!u) return ring.hide()
         const centre = world.squadCentre(u.id) ?? u
         ring.place(centre.x, centre.z, u.kind === 'spear' ? 5 : 7.5)
-      } else ring.hide()
-    }
-    for (let i = count; i < rings.length; i++) rings[i].hide()
-    const mark = controls.mark()
-    if (mark) marker.place(mark.x, mark.z, mark.attack ? 6 : 2, mark.attack)
-    else marker.hide()
-    const caption = battle.isPaused() ? 'Продолжить' : 'Пауза'
-    if (pause.textContent !== caption) pause.textContent = caption
-    world.update(battle.isPaused() ? 0 : dt)
+      })
+      const mark = controls.mark()
+      if (mark) marker.place(mark.x, mark.z, mark.attack ? 6 : 2, mark.attack)
+      else marker.hide()
+    },
   }
 }

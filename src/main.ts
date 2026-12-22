@@ -1,50 +1,34 @@
-import type { GameEvent, Progress, SceneId } from './core/types'
-import { createBattle } from './battle/battle'
+import type { GameEvent, SceneId } from './core/types'
+import { emit, on } from './core/events'
+import { loop } from './core/loop'
 
 const ids: SceneId[] = ['1.1', '1.2', '2.1', '2.2', '2.3', '2.4', '2.5']
-const requested = new URLSearchParams(location.search).get('scene')
-const scene = ids.find(id => id === requested) ?? '1.1'
-const progress: Progress = {
-  scene, buildings: [], saved: [], peopleSaved: 0, skirmishesWon: 0, retries: 0,
-}
-
+const kinds: GameEvent['type'][] = ['hit', 'volley', 'charge', 'cartLost', 'ability', 'sceneStart', 'victory', 'defeat']
+const params = new URLSearchParams(location.search)
+const scene = ids.find(id => id === params.get('scene')) ?? null
 const app = document.querySelector<HTMLElement>('#app')!
-app.textContent = '1465 — Қазақ хандығы · ' + scene
 
-const events = new EventTarget()
-export const battle = createBattle(event => {
-  events.dispatchEvent(new CustomEvent<GameEvent>('game', { detail: event }))
-})
-
-export function onGameEvent(listener: (event: GameEvent) => void) {
-  const handler = (event: Event) => listener((event as CustomEvent<GameEvent>).detail)
-  events.addEventListener('game', handler)
-  return () => events.removeEventListener('game', handler)
-}
+/** Все события игры подряд. */
+const subscribe = (listener: (event: GameEvent) => void) => { for (const kind of kinds) on(kind, listener) }
 
 async function boot() {
   const canvas = document.createElement('canvas')
-  const flat = new URLSearchParams(location.search).get('preview') === '1'
-  let draw: (dt: number) => void
-  if (!flat && canvas.getContext('webgl2', { antialias: true, powerPreference: 'high-performance' })) {
-    const { mountBattlefield } = await import('./battle/battlefield')
-    draw = await mountBattlefield(app, canvas, battle, scene, onGameEvent)
-  } else {
-    const { mountPreview } = await import('./battle/preview')
-    draw = mountPreview(app, battle, onGameEvent)
+  if (params.get('preview') !== '1' &&
+      canvas.getContext('webgl2', { antialias: true, powerPreference: 'high-performance' })) {
+    const { startGame } = await import('./game')
+    startGame(app, canvas, scene, subscribe)
+    return
   }
-  battle.start(scene, progress)
-  draw(0)
-  let last = performance.now()
-  function frame(now: number) {
-    const dt = document.hidden ? 0 : Math.max(0, (now - last) / 1000)
+  // Плоский стенд Участника 2: `?preview=1` или видеокарта без WebGL 2.
+  const [{ createBattle }, { mountPreview }] = await Promise.all([import('./battle/battle'), import('./battle/preview')])
+  const battle = createBattle(emit)
+  const draw = mountPreview(app, battle, subscribe)
+  const first = scene ?? '1.1'
+  battle.start(first, { scene: first, buildings: [], saved: [], peopleSaved: 0, skirmishesWon: 0, retries: 0 })
+  loop(dt => {
     battle.update(dt)
-    last = now
     draw(dt)
-    requestAnimationFrame(frame)
-  }
-  document.addEventListener('visibilitychange', () => { last = performance.now() })
-  requestAnimationFrame(frame)
+  })
 }
 
 void boot()
