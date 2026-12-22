@@ -1,11 +1,11 @@
 import type { AbilityName, BattleApi, Progress, SceneId, SquadState } from '../core/types';
 import { ABILITY_COOLDOWN } from '../story/battleStub';
-import { ABILITY_DESC, ABILITY_NAME, HUD, KNOWLEDGE_LOST, KNOWLEDGE_NAME, SCENE_TEXT, SQUAD_DESC, SQUAD_NAME } from '../story/texts';
+import { ABILITY_DESC, ABILITY_NAME, BATTLE_BANNER, HUD, KNOWLEDGE_LOST, KNOWLEDGE_NAME, SCENE_TEXT, SQUAD_DESC, SQUAD_NAME } from '../story/texts';
 import { ALL_KNOWLEDGE } from '../story/progress';
+import { ABILITY_ART, SQUAD_ART } from './art';
 import { KNOWLEDGE_ICON } from './finale';
 import { h } from './dom';
 import { t } from './i18n';
-import { ABILITY_ICON, SQUAD_ICON } from './icons';
 import { decoratePanel } from './ornament';
 
 export const MAX_CARDS = 8;
@@ -48,17 +48,26 @@ export class Hud {
   readonly el: HTMLElement;
   private readonly squadsEl: HTMLElement;
   private readonly timerEl: HTMLElement;
+  private readonly alliesNumEl: HTMLElement;
+  private readonly enemiesNumEl: HTMLElement;
+  private readonly balanceFillEl: HTMLElement;
+  private readonly bannerEl: HTMLElement | null;
   private readonly pauseBtn: HTMLButtonElement;
   private readonly pausedEl: HTMLElement;
   private readonly cards = new Map<number, Card>();
   private readonly abilities = new Map<AbilityName, AbilityView>();
   private readonly selected = new Set<number>();
   private elapsed = 0;
+  private lastBalance = '';
+  private bannerTimer = 0;
   paused = false;
-  /** Крючки для подсказок (И4) и звука (И6). */
+  /** Крючки для подсказок (И4), камеры и звука (И6). */
   onSelect: ((ids: number[], source?: 'card' | 'all' | 'world') => void) | null = null;
   onSelectAll: (() => void) | null = null;
   onPause: ((paused: boolean) => void) | null = null;
+  onZoomIn: (() => void) | null = null;
+  onZoomOut: (() => void) | null = null;
+  onResetCamera: (() => void) | null = null;
 
   constructor(
     private readonly battle: BattleApi,
@@ -67,18 +76,40 @@ export class Hud {
   ) {
     const goal = SCENE_TEXT[scene].goal;
     this.timerEl = h('div', { class: 'hud-timer', text: '0:00' });
-    this.pauseBtn = h('button', { class: 'btn small', type: 'button', on: { click: () => this.togglePause() } },
+    this.pauseBtn = h('button', {
+      class: 'btn small',
+      type: 'button',
+      on: { click: () => { this.togglePause(); this.pauseBtn.blur(); } },
+    },
       h('span', { class: 'kk', text: t(HUD.pause) }),
+    );
+    this.alliesNumEl = h('span', { class: 'bal-num allies', text: `${t(HUD.allies)}: 0` });
+    this.enemiesNumEl = h('span', { class: 'bal-num enemies', text: `${t(HUD.enemies)}: 0` });
+    this.balanceFillEl = h('i', { class: 'bal-fill' });
+    const balance = h(
+      'div',
+      { class: 'hud-balance' },
+      this.alliesNumEl,
+      h('div', { class: 'bal-track' }, this.balanceFillEl, h('span', { class: 'bal-mid' })),
+      this.enemiesNumEl,
     );
     const top = decoratePanel(
       h('div', { class: 'hud-top' },
-        h('div', { class: 'hud-goal' }, h('span', { class: 'kk', text: t(goal) })),
-        this.timerEl,
-        this.pauseBtn,
+        h('div', { class: 'hud-top-main' },
+          h('div', { class: 'hud-goal' }, h('span', { class: 'kk', text: t(goal) })),
+          this.timerEl,
+          this.pauseBtn,
+        ),
+        balance,
       ),
     );
 
-    const allBtn = h('button', { class: 'hud-all', type: 'button', title: 'A', on: { click: () => this.selectAll() } }, t(HUD.all));
+    const allBtn = h('button', {
+      class: 'hud-all',
+      type: 'button',
+      title: 'A',
+      on: { click: () => { this.selectAll(); allBtn.blur(); } },
+    }, t(HUD.all));
     this.squadsEl = h('div', { class: 'hud-squads' }, allBtn);
     decoratePanel(this.squadsEl);
 
@@ -91,14 +122,19 @@ export class Hud {
       const cdText = h('div', { class: 'cd-text' });
       const label = t(ABILITY_NAME[name]);
       const desc = t(ABILITY_DESC[name]);
+      const art = h('img', {
+        class: 'ability-art',
+        src: ABILITY_ART[name],
+        alt: '',
+        draggable: 'false',
+        decoding: 'async',
+      });
       const el = h('button', {
         class: `ability${locked ? ' locked' : ''}`,
         type: 'button',
         title: locked ? `${label} — ${t(HUD.locked)}` : `${label} — ${desc}`,
-        on: { click: () => this.battle.useAbility(name) },
-      });
-      el.innerHTML = ABILITY_ICON[name];
-      el.append(h('span', { class: 'label', text: label }), cd, cdText);
+        on: { click: () => { this.battle.useAbility(name); el.blur(); } },
+      }, art, h('span', { class: 'label', text: label }), cd, cdText);
       el.disabled = locked;
       abilitiesEl.append(el);
       if (!locked) this.abilities.set(name, { el, cd, cdText, last: '' });
@@ -116,11 +152,58 @@ export class Hud {
       abilitiesEl.append(kn);
     }
 
+    const zoomInBtn = h('button', {
+      class: 'cam-btn',
+      type: 'button',
+      title: t(HUD.zoomIn),
+      text: '+',
+      on: { click: () => { this.onZoomIn?.(); zoomInBtn.blur(); } },
+    });
+    const zoomOutBtn = h('button', {
+      class: 'cam-btn',
+      type: 'button',
+      title: t(HUD.zoomOut),
+      text: '−',
+      on: { click: () => { this.onZoomOut?.(); zoomOutBtn.blur(); } },
+    });
+    const resetBtn = h('button', {
+      class: 'cam-btn',
+      type: 'button',
+      title: t(HUD.resetCamera),
+      text: '⟲',
+      on: { click: () => { this.onResetCamera?.(); resetBtn.blur(); } },
+    });
+    const camBox = h(
+      'div',
+      { class: 'hud-camera', title: t(HUD.cameraHint) },
+      h('div', { class: 'cam-btns' }, zoomInBtn, zoomOutBtn, resetBtn),
+      h('div', { class: 'cam-hint', text: t(HUD.cameraHint) }),
+    );
+
+    const bText = BATTLE_BANNER[scene];
+    this.bannerEl = bText
+      ? h(
+          'div',
+          { class: 'battle-banner', 'aria-live': 'polite' },
+          h('div', { class: 'bb-sub', text: t(bText.sub) }),
+          h('div', { class: 'bb-title', text: t(bText.title) }),
+        )
+      : null;
+
     this.pausedEl = h('div', { class: 'hud-paused', text: t(HUD.paused) });
     this.pausedEl.style.display = 'none';
 
-    this.el = h('div', { class: 'hud' }, top, this.squadsEl, abilitiesEl, this.pausedEl);
+    this.el = h('div', { class: 'hud' }, top, this.squadsEl, abilitiesEl, camBox, this.bannerEl, this.pausedEl);
     this.update(0);
+  }
+
+  /** Показать торжественный титр-баннер начала битвы на 3.8 секунды. */
+  showBanner(): void {
+    if (!this.bannerEl) return;
+    this.bannerTimer = 3.8;
+    this.bannerEl.classList.remove('show');
+    void this.bannerEl.offsetWidth;
+    this.bannerEl.classList.add('show');
   }
 
   togglePause(): void {
@@ -194,6 +277,10 @@ export class Hud {
       }
     }
     if (!this.paused) this.elapsed += dt;
+    if (this.bannerEl && this.bannerTimer > 0) {
+      this.bannerTimer -= dt;
+      if (this.bannerTimer <= 0) this.bannerEl.classList.remove('show');
+    }
     const def = ext.defense?.();
     if (def) {
       this.timerEl.textContent = formatTime(def.remaining);
@@ -202,7 +289,32 @@ export class Hud {
       this.timerEl.textContent = formatTime(limit ? limit - this.elapsed : this.elapsed);
     }
 
-    const own = ownSquads(this.battle.squads());
+    const allSquads = this.battle.squads();
+    let allyMen = 0;
+    let allyLiveSquads = 0;
+    let enemyMen = 0;
+    let enemyLiveSquads = 0;
+    for (const u of allSquads) {
+      if (u.mode === 'dead' || u.alive <= 0) continue;
+      if (u.side === 'khanate') {
+        allyMen += u.alive;
+        allyLiveSquads++;
+      } else {
+        enemyMen += u.alive;
+        enemyLiveSquads++;
+      }
+    }
+    const balKey = `${allyMen}|${allyLiveSquads}|${enemyMen}|${enemyLiveSquads}`;
+    if (balKey !== this.lastBalance) {
+      this.lastBalance = balKey;
+      this.alliesNumEl.textContent = `${t(HUD.allies)}: ${allyMen} (${allyLiveSquads})`;
+      this.enemiesNumEl.textContent = `${t(HUD.enemies)}: ${enemyMen} (${enemyLiveSquads})`;
+      const total = allyMen + enemyMen;
+      const pct = total > 0 ? Math.max(4, Math.min(96, (allyMen / total) * 100)) : 50;
+      this.balanceFillEl.style.width = `${pct}%`;
+    }
+
+    const own = ownSquads(allSquads);
     own.forEach((s, i) => this.renderCard(s, i));
     for (const [id, c] of this.cards) {
       if (!own.some((s) => s.id === id)) {
@@ -253,14 +365,25 @@ export class Hud {
       const morale = h('i');
       const moraleBar = h('div', { class: 'bar morale' }, morale);
       const label = t(SQUAD_NAME[s.kind]);
+      const art = h('img', {
+        class: 'squad-art',
+        src: SQUAD_ART[s.kind],
+        alt: '',
+        draggable: 'false',
+        decoding: 'async',
+      });
       const el = h('button', {
         class: 'squad-card',
         type: 'button',
         title: `${label} — ${t(SQUAD_DESC[s.kind])}`,
-        on: { click: (e) => this.select([s.id], (e as MouseEvent).shiftKey, 'card') },
-      });
-      el.innerHTML = SQUAD_ICON[s.kind];
-      el.append(
+        on: {
+          click: (e) => {
+            this.select([s.id], (e as MouseEvent).shiftKey, 'card');
+            el.blur();
+          },
+        },
+      },
+        art,
         h('span', { class: 'name', text: label }),
         count,
         h('div', { class: 'bars' }, h('div', { class: 'bar health' }, health), moraleBar),

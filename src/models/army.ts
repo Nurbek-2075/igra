@@ -36,11 +36,13 @@ interface Troop {
   seen: boolean;
 }
 
-/** Место в строю 5 на 4: x вправо, z вперёд. */
-export function slot(index: number, kind: SquadState['kind']): { x: number; z: number } {
+/** Место в строю: для 30 воинов — широкий строй 6×5, иначе 5×4 (x вправо, z вперёд). */
+export function slot(index: number, kind: SquadState['kind'], total = 20): { x: number; z: number } {
+  const cols = total > 20 ? 6 : 5;
+  const rows = Math.max(1, Math.ceil(total / cols));
   const gx = kind === 'spear' ? 1.45 : 2.3;
   const gz = kind === 'spear' ? 1.7 : 3.3;
-  return { x: ((index % 5) - 2) * gx, z: (1.5 - Math.floor(index / 5)) * gz };
+  return { x: ((index % cols) - (cols - 1) / 2) * gx, z: ((rows - 1) / 2 - Math.floor(index / cols)) * gz };
 }
 
 const turnTo = (a: number, b: number, k: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
@@ -59,8 +61,8 @@ export class Army {
   private readonly random = seededRandom(7);
 
   constructor(units: Record<UnitName, BakedUnit>) {
-    // 15 отрядов по 20 могут оказаться одного вида, плюс павшие.
-    this.crowds = { archer: new Crowd(units.archer, 340), spear: new Crowd(units.spear, 340), batyr: new Crowd(units.batyr, 340) };
+    // Запас под масштабные битвы (например, 1.1 с отрядами по 30 воинов и волнами подкреплений) + павшие.
+    this.crowds = { archer: new Crowd(units.archer, 480), spear: new Crowd(units.spear, 480), batyr: new Crowd(units.batyr, 480) };
     for (const c of Object.values(this.crowds)) this.group.add(c.group);
   }
 
@@ -224,7 +226,7 @@ export class Army {
     const top = s.kind === 'spear' ? 9 : 20;
 
     for (const m of t.men) {
-      const p = slot(m.slot, s.kind);
+      const p = slot(m.slot, s.kind, t.men.length);
       let gx = t.showX + (p.x + m.offX) * cos + (p.z + m.offZ) * sin;
       let gz = t.showZ - (p.x + m.offX) * sin + (p.z + m.offZ) * cos;
       let face = s.facing;
@@ -232,7 +234,7 @@ export class Army {
         // В рукопашной каждый подступает к своему противнику.
         const foe = enemy.men[m.slot % enemy.men.length];
         const e = enemy.state;
-        const q = slot(foe.slot, e.kind);
+        const q = slot(foe.slot, e.kind, enemy.men.length);
         const ex = enemy.showX + q.x * Math.cos(e.facing) + q.z * Math.sin(e.facing);
         const ez = enemy.showZ - q.x * Math.sin(e.facing) + q.z * Math.cos(e.facing);
         // Пары сходятся посередине между строями и стоят вразброс, а не кучей.

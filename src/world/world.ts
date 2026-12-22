@@ -23,8 +23,8 @@ import { shared } from './shared';
 import { Sky } from './sky';
 import { createTerrain } from './terrain';
 
-export const MIN_DISTANCE = 14;
-export const MAX_DISTANCE = 170;
+export const MIN_DISTANCE = 12;
+export const MAX_DISTANCE = 220;
 
 /** Костры и горящие повозки акта 1. Все дальше 70 м от центра, чтобы не мешать бою. */
 const FIRES: { x: number; z: number; power: number; wreck?: number }[] = [
@@ -360,7 +360,7 @@ export class World implements WorldApi {
     const { x, z, distance, yaw } = this.view;
     this.focus.set(x, heightAt(x, z), z);
     // Вблизи камера ложится к горизонту, издалека смотрит сверху.
-    const zoom = THREE.MathUtils.smoothstep(distance, 20, 175);
+    const zoom = THREE.MathUtils.smoothstep(distance, 18, 220);
     const pitch = THREE.MathUtils.lerp(0.2, 0.72, zoom);
     const flat = Math.cos(pitch) * distance;
     const cx = x + Math.sin(yaw) * flat;

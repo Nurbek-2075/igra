@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#17202c"/>
+      <stop offset="55%" stop-color="#283546"/>
+      <stop offset="100%" stop-color="#6b4b28"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="72%" cy="38%" r="48%">
+      <stop offset="0%" stop-color="#f2c46d" stop-opacity="0.72"/>
+      <stop offset="55%" stop-color="#c98e38" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#17202c" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="bow" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f0c874"/>
+      <stop offset="100%" stop-color="#7c5220"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" fill="url(#sky)"/>
+  <rect width="128" height="128" fill="url(#glow)"/>
+  <path d="M0 98 Q32 82 64 92 T128 88 V128 H0 Z" fill="#18130e"/>
+  <path d="M0 106 Q44 96 86 104 T128 100 V128 H0 Z" fill="#0e0b08"/>
+  <!-- Туманные горы -->
+  <path d="M0 88 L26 68 L52 82 L80 62 L110 78 L128 70 V94 H0 Z" fill="#1f2833" opacity="0.7"/>
+  <!-- Буржуазный / степной шарф бирюзовый -->
+  <path d="M36 74 C22 76 14 82 8 92 C20 90 32 86 44 82 Z" fill="#12789a" opacity="0.9"/>
+  <path d="M38 78 C26 84 18 92 14 102 C28 96 40 90 50 86 Z" fill="#1a96bd" opacity="0.8"/>
+  <!-- Силуэт лучника и тымака -->
+  <path d="M24 128 L32 86 Q44 74 58 76 L72 88 L76 128 Z" fill="#1b1410" stroke="#d4a94f" stroke-opacity="0.35" stroke-width="1"/>
+  <path d="M40 78 Q50 70 62 78 L58 98 L40 96 Z" fill="#2c2219"/>
+  <!-- Шарф-ворот -->
+  <path d="M41 78 Q52 85 62 78 L60 88 Q52 93 42 86 Z" fill="#147f9e"/>
+  <!-- Голова и меховая шапка (тымак) -->
+  <ellipse cx="52" cy="60" rx="11" ry="12" fill="#8d6242"/>
+  <path d="M39 58 Q50 40 65 56 Q68 64 62 66 Q58 55 46 57 Q40 58 38 66 Z" fill="#3a291a"/>
+  <path d="M36 59 Q50 45 66 57 L64 63 Q50 53 38 63 Z" fill="#5e432b" stroke="#d4a94f" stroke-width="0.8" stroke-opacity="0.6"/>
+  <path d="M45 48 L52 38 L59 48 Z" fill="#187898" stroke="#d4a94f" stroke-width="0.8"/>
+  <!-- Плечо и рука с луком -->
+  <path d="M56 80 L88 68 L90 76 L58 92 Z" fill="#241b13"/>
+  <!-- Составной степной лук -->
+  <path d="M84 22 C108 38 112 72 84 96" fill="none" stroke="url(#bow)" stroke-width="5" stroke-linecap="round"/>
+  <path d="M84 22 L76 62 L84 96" fill="none" stroke="#f5e7c4" stroke-width="1.4" opacity="0.85"/>
+  <!-- Натянутая стрела -->
+  <line x1="60" y1="62" x2="112" y2="56" stroke="#f5d487" stroke-width="2.4" stroke-linecap="round"/>
+  <polygon points="116,55.5 107,51.5 108.5,60.5" fill="#f7e2a8"/>
+  <!-- Оперение -->
+  <path d="M62 61 L55 57 M62 63 L55 67" stroke="#1ca0c7" stroke-width="2" stroke-linecap="round"/>
+  <!-- Искры заката -->
+  <circle cx="96" cy="30" r="1.5" fill="#ffd98a" opacity="0.9"/>
+  <circle cx="28" cy="38" r="1.2" fill="#ffd98a" opacity="0.65"/>
+  <circle cx="108" cy="84" r="1.4" fill="#ffd98a" opacity="0.8"/>
+</svg>

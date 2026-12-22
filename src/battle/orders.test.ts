@@ -4,7 +4,7 @@ import { issueOrder, selectByKey } from './orders'
 import { advanceCamera, zoom } from './camera'
 
 function setup() {
-  const battle = createBattle(() => {})
+  const battle = createBattle(() => {}, { scale: 'classic' })
   battle.start('1.1', { scene: '1.1', saved: [], buildings: [], retries: 0, skirmishesWon: 0, peopleSaved: 0 })
   return battle
 }

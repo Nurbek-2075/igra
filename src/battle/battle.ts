@@ -5,8 +5,8 @@ import { createSkirmish, type Skirmish } from './scenes/s22'
 import { createFinalBattle, type FinalBattle } from './scenes/s24'
 import { createAbilities, type Abilities } from './abilities'
 import { createEnemyAI, separateSquads, spawnWave, type Visible } from './enemyAI'
-import { MAP_HALF_SIZE, RETRY_HP, stats, TICKS_PER_SECOND } from './balance'
-import { caravanSquads, openingSquads } from './scenes'
+import { DEFENSE_SOLDIERS, MAP_HALF_SIZE, RETRY_HP, SOLDIERS, stats, TICKS_PER_SECOND } from './balance'
+import { caravanSquads, defenseSquads, openingSquads } from './scenes'
 import { createCombat } from './combat'
 
 interface Point { x: number; z: number }
@@ -29,7 +29,13 @@ export interface BattleController extends BattleApi {
   finish(result: 'victory' | 'defeat'): void
 }
 
-export function createBattle(emit: (event: GameEvent) => void): BattleController {
+export interface BattleOptions {
+  /** 'classic' — 3×20 vs 2×20 (для математических тестов Б1–Б4), 'epic' (по умолчанию) — 5×30 vs 4×30 в 1.1. */
+  scale?: 'epic' | 'classic'
+}
+
+export function createBattle(emit: (event: GameEvent) => void, opts?: BattleOptions): BattleController {
+  const classic = opts?.scale === 'classic'
   let active: SceneId | null = null
   let units: SquadState[] = []
   let selected = new Set<number>()
@@ -129,7 +135,8 @@ export function createBattle(emit: (event: GameEvent) => void): BattleController
       retryProgress = undefined
       const isBattle = BATTLE_SCENES.has(scene)
       const allyHp = isBattle && initial.retries > 0 ? RETRY_HP : 1
-      defense = scene === '1.1' ? createDefense(initial.retries) : undefined
+      const squadSize = scene === '1.1' && !classic ? DEFENSE_SOLDIERS : SOLDIERS
+      defense = scene === '1.1' ? createDefense(initial.retries, squadSize) : undefined
       caravan = scene === '1.2' ? createCaravan(initial.retries) : undefined
       skirmish = scene === '2.2' ? createSkirmish(progress, allyHp) : undefined
       finalBattle = scene === '2.4' ? createFinalBattle(progress, allyHp) : undefined
@@ -138,13 +145,13 @@ export function createBattle(emit: (event: GameEvent) => void): BattleController
       } else if (finalBattle) {
         units = finalBattle.initialSquads()
       } else {
-        units = scene === '1.2' ? caravanSquads() : openingSquads()
+        units = scene === '1.1' && !classic ? defenseSquads() : scene === '1.2' ? caravanSquads() : openingSquads()
         for (const u of units) if (u.side === 'khanate') u.health *= allyHp
       }
       abilities = createAbilities(initial.saved)
       combat = createCombat(allyHp, abilities, event => {
         if (run === currentRun && active) pendingEvents.push(event)
-      })
+      }, squadSize)
       think = createEnemyAI()
       selected.clear()
       orders.clear()

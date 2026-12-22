@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#141a22"/>
+      <stop offset="55%" stop-color="#25303d"/>
+      <stop offset="100%" stop-color="#4e3d28"/>
+    </linearGradient>
+    <radialGradient id="rim" cx="28%" cy="32%" r="55%">
+      <stop offset="0%" stop-color="#f2c46d" stop-opacity="0.65"/>
+      <stop offset="60%" stop-color="#d4a94f" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#141a22" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="steel" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#eef2f6"/>
+      <stop offset="50%" stop-color="#9aa5b1"/>
+      <stop offset="100%" stop-color="#434d56"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" fill="url(#sky)"/>
+  <rect width="128" height="128" fill="url(#rim)"/>
+  <!-- Диагональный дождь -->
+  <g stroke="#b8cde0" stroke-width="0.9" opacity="0.22">
+    <line x1="18" y1="8" x2="6" y2="42"/><line x1="50" y1="0" x2="36" y2="40"/>
+    <line x1="88" y1="6" x2="72" y2="52"/><line x1="118" y1="16" x2="104" y2="56"/>
+    <line x1="30" y1="54" x2="18" y2="90"/><line x1="108" y1="60" x2="94" y2="96"/>
+  </g>
+  <!-- Дальние копья строя -->
+  <g stroke="#7d8a96" stroke-width="2" opacity="0.5">
+    <line x1="20" y1="24" x2="20" y2="100"/><line x1="34" y1="18" x2="34" y2="100"/>
+    <line x1="102" y1="20" x2="102" y2="100"/><line x1="114" y1="28" x2="114" y2="100"/>
+  </g>
+  <!-- Главное копьё с бунчуком -->
+  <line x1="90" y1="14" x2="76" y2="128" stroke="#6c4d2e" stroke-width="4"/>
+  <polygon points="91,4 98,28 84,26" fill="url(#steel)"/>
+  <path d="M89 27 Q74 34 72 48 Q80 42 89 35 Z" fill="#1887ab"/>
+  <path d="M90 27 Q104 34 106 49 Q98 42 89 35 Z" fill="#d4a94f" opacity="0.9"/>
+  <!-- Воин-копейщик -->
+  <path d="M22 128 L26 84 Q42 70 64 70 Q80 74 86 128 Z" fill="#1f1d1a" stroke="#d4a94f" stroke-opacity="0.32"/>
+  <path d="M36 74 L68 74 L66 106 L34 106 Z" fill="#32383e"/>
+  <!-- Бирюзовый плащ -->
+  <path d="M32 76 Q18 82 14 114 L34 110 Z" fill="#12789a"/>
+  <!-- Голова и острый степной шлем -->
+  <ellipse cx="52" cy="57" rx="11" ry="12" fill="#8f6545"/>
+  <path d="M38 56 Q39 36 52 24 Q65 36 66 56 Z" fill="url(#steel)" stroke="#d4a94f" stroke-width="1"/>
+  <rect x="38" y="53" width="28" height="4" rx="1.5" fill="#d4a94f"/>
+  <line x1="52" y1="24" x2="52" y2="14" stroke="#d4a94f" stroke-width="2.5"/>
+  <!-- Круглый щит -->
+  <circle cx="42" cy="98" r="24" fill="#2c1f14" stroke="#d4a94f" stroke-width="3.2"/>
+  <circle cx="42" cy="98" r="17" fill="#136a86" stroke="#d4a94f" stroke-width="1.2" stroke-opacity="0.75"/>
+  <circle cx="42" cy="98" r="6" fill="url(#steel)" stroke="#d4a94f" stroke-width="1.5"/>
+  <circle cx="42" cy="98" r="2" fill="#ffd98a"/>
+</svg>

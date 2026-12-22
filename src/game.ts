@@ -110,6 +110,9 @@ export function startGame(app: HTMLElement, canvas: HTMLCanvasElement, first: Sc
     showBuilding: building => world.showBuilding(building),
     toScreen: (x, z) => world.toScreen(x, z),
     onMenu: () => { voices.stop() },
+    onZoomIn: () => field.zoomIn(),
+    onZoomOut: () => field.zoomOut(),
+    onResetCamera: () => field.resetView(),
   })
   const flow: Flow = new Flow(screens, safeStore(() => window.localStorage), safeStore(() => window.sessionStorage))
   screens.flow = flow
@@ -189,6 +192,7 @@ export function startGame(app: HTMLElement, canvas: HTMLCanvasElement, first: Sc
   let clock = 0
   let lastOrderUntil: number | null = null
   let retreatSpoken = false
+  let bannerShownFor = ''
 
   /** Один раз при смене экрана: настроение, ставка, войско, камера. */
   function arrange() {
@@ -201,6 +205,7 @@ export function startGame(app: HTMLElement, canvas: HTMLCanvasElement, first: Sc
     lastOrderUntil = null
     retreatSpoken = false
     if (phase === 'menu') {
+      bannerShownFor = ''
       voices.stop()
       world.setMood(2)
       world.setBuildings([])
@@ -255,6 +260,12 @@ export function startGame(app: HTMLElement, canvas: HTMLCanvasElement, first: Sc
       screens.battle?.update(dt)
       arrange()
       if (flow.phase === 'play' && FIGHTS.includes(flow.scene)) {
+        const bKey = `${flow.scene}:${flow.progress.retries}`
+        if (bannerShownFor !== bKey && screens.hud) {
+          bannerShownFor = bKey
+          screens.hud.showBanner()
+          emit({ type: 'charge', squadId: 0 })
+        }
         const mark = field.mark()
         if (mark) {
           if (mark.until !== lastOrderUntil) {

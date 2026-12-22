@@ -11,21 +11,21 @@ function setup() {
   return { b, p, events }
 }
 
-it('2 + 2 + 3 в точные секунды, при паузе время не идёт', () => {
+it('4 + 3 + 3 в точные секунды, при паузе время не идёт', () => {
   const { b } = setup()
   const count = () => b.squads().filter(u => u.side === 'enemy').length
-  expect(count()).toBe(2)
-  b.update(29 + 29 / 30)
+  expect(count()).toBe(4)
+  b.update(24 + 29 / 30)
   b.setPaused(true)
   b.update(75)
-  expect(count()).toBe(2)
+  expect(count()).toBe(4)
   b.setPaused(false)
   b.update(1 / 30)
-  expect(count()).toBe(4)
-  b.update(29 + 29 / 30)
-  expect(count()).toBe(4)
-  b.update(1 / 30)
   expect(count()).toBe(7)
+  b.update(29 + 29 / 30)
+  expect(count()).toBe(7)
+  b.update(1 / 30)
+  expect(count()).toBe(10)
 })
 
 it('до сигнала знамя не завершает сцену, после достаточно одного отряда', () => {
@@ -57,23 +57,25 @@ it('гибель всех завершает бой один раз, новый 
     b.update(1)
     expect(events.filter(e => e.type === 'defeat')).toHaveLength(n+1)
     expect(b.retry()).toBe(true)
-    expect(b.squads().map(u=>u.health)).toEqual([960,1680,1440,980,840])
+    expect(b.squads().map(u=>u.health)).toEqual([2160,2520,1440,2520,2160,1260,1470,1470,1260])
     expect(b.defense()?.remaining).toBe(90)
     expect(b.retry()).toBe(false)
     b.update(1)
-    expect(b.squads()[0].alive).toBe(20)
+    expect(b.squads()[0].alive).toBe(30)
   }
 })
 
 it('после повтора здоровье одного бойца и потеря духа учитывают бонус', () => {
   const { b, p } = setup()
   b.start('1.1',{ ...p, retries: 1 })
-  const [a,,,e] = b.squads()
-  Object.assign(e, { x:a.x + 3, z:a.z })
+  const archer = b.squads().find(u => u.side === 'khanate' && u.kind === 'archer')!
+  const enemy = b.squads().find(u => u.side === 'enemy' && u.kind === 'spear')!
+  for (const u of b.squads()) if (u !== archer && u !== enemy) Object.assign(u, { x: -180, z: 180 })
+  Object.assign(enemy, { x: archer.x + 3, z: archer.z })
   b.update(1 / 30)
-  expect(a.health).toBeCloseTo(960 - 80 / 30)
-  expect(a.alive).toBe(20)
-  expect(a.morale).toBeCloseTo(100 - 150 * 80 / 30 / 960)
+  expect(archer.health).toBeCloseTo(1440 - 120 / 30)
+  expect(archer.alive).toBe(30)
+  expect(archer.morale).toBeCloseTo(100 - 150 * 120 / 30 / 1440)
 })
 
 it('полный бой без правки отрядов: поражение, повтор, отход и победа', () => {
@@ -81,10 +83,21 @@ it('полный бой без правки отрядов: поражение, 
   b.update(120)
   expect(events.at(-1)?.type).toBe('defeat')
   expect(b.retry()).toBe(true)
-  b.select([1, 2, 3])
-  b.moveTo({ x: 0, z: 12 })
-  b.update(90)
+  b.select([1, 2, 3, 4, 5])
+  for (let s = 0; s < 90; s++) {
+    if (s % 3 === 0) {
+      const enemies = b.squads().filter(u => u.side === 'enemy' && u.mode !== 'dead')
+      const allies = b.squads().filter(u => u.side === 'khanate' && u.mode !== 'dead')
+      if (enemies.length && allies.length) {
+        const near = enemies.reduce((best, cur) => Math.hypot(cur.x, cur.z) < Math.hypot(best.x, best.z) ? cur : best)
+        b.select(allies.map(u => u.id))
+        b.attack(near.id)
+      }
+    }
+    b.update(1)
+  }
   expect(b.defense()).toMatchObject({ retreat: true, wave: 3, retries: 1 })
+  b.select(b.squads().filter(u => u.side === 'khanate' && u.mode !== 'dead').map(u => u.id))
   expect(b.moveTo(BANNER)).toBe(true)
   b.update(30)
   expect(events.filter(e => 'scene' in e).map(e => e.type)).toEqual(['sceneStart', 'defeat', 'sceneStart', 'victory'])

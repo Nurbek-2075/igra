@@ -4,7 +4,7 @@ import { CAMP, heightAt, KHAN_HILL } from './height';
 
 /** Вид, с которого начинается игра в сцене: пролёт приходит точно в него. */
 export const START_VIEW: Record<SceneId, CameraView> = {
-  '1.1': { x: 0, z: 8, distance: 74, yaw: 0 },
+  '1.1': { x: 0, z: 6, distance: 112, yaw: 0 },
   // Последняя повозка стартует при x = −165: сдвиг влево, чтобы она не обрезалась краем экрана.
   '1.2': { x: -126, z: 6, distance: 66, yaw: -0.35 },
   '2.1': { x: CAMP.x, z: CAMP.z + 38, distance: 80, yaw: 0.08 },
@@ -20,7 +20,7 @@ export const START_VIEW: Record<SceneId, CameraView> = {
 export function startView(scene: SceneId, aspect: number): CameraView {
   const view = START_VIEW[scene];
   const fight = scene === '1.1' || scene === '1.2' || scene === '2.2' || scene === '2.4';
-  return { ...view, distance: fight ? Math.min(170, Math.max(view.distance, 144 / aspect)) : view.distance };
+  return { ...view, distance: fight ? Math.min(220, Math.max(view.distance, 144 / aspect)) : view.distance };
 }
 
 /** Точка пути: x, высота над землёй, z. */
@@ -36,8 +36,12 @@ const H = KHAN_HILL;
 const C = CAMP;
 
 const FLIGHTS: Partial<Record<SceneId, Flight>> = {
-  // Низко над травой сквозь дождь, потом вверх: видно всё поле.
-  '1.1': { seconds: 5.5, eye: [[-88, 5, 74], [-52, 6, 62], [-20, 17, 66]], look: [[-20, 2, 10], [0, 2, -8], [6, 1, 0]] },
+  // Эпичный широкий пролёт за спинами 150 наших воинов и знамён навстречу 120 врагам.
+  '1.1': {
+    seconds: 6.5,
+    eye: [[-72, 10, 56], [-32, 9, 46], [18, 12, 50], [36, 28, 78]],
+    look: [[0, 3, -12], [0, 3, -24], [-8, 2, -16], [0, 2, 0]],
+  },
   // Вдоль дороги каравана.
   '1.2': { seconds: 7, eye: [[-40, 26, 52], [-78, 12, 38], [-112, 13, 40]], look: [[60, 2, 0], [-60, 2, 2], [-112, 1.5, 0]] },
   // От гор к ставке.

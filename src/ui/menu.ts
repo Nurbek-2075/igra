@@ -155,6 +155,7 @@ export function createMenu(canContinue: boolean, actions: MenuActions): HTMLElem
     ),
     ornament,
     h('p', { class: 'mm-slogan', text: t(MENU.slogan) }),
+    h('div', { class: 'mm-meta', text: t(MENU.meta) }),
     nav,
   );
 
@@ -162,7 +163,7 @@ export function createMenu(canContinue: boolean, actions: MenuActions): HTMLElem
   const footer = h(
     'footer',
     { class: 'mm-footer' },
-    h('span', { class: 'mm-stamp', text: t({ kk: 'Жетісу · 1465', ru: 'Жетысу · 1465' }) }),
+    h('span', { class: 'mm-stamp', text: t(MENU.controls) }),
     creditsBtn,
   );
 

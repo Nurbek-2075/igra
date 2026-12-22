@@ -8,7 +8,7 @@ import type { SquadState } from '../core/types'
 const distance = (a: SquadState, b: SquadState) => Math.hypot(a.x - b.x, a.z - b.z)
 
 function setup() {
-  const battle = createBattle(() => {})
+  const battle = createBattle(() => {}, { scale: 'classic' })
   battle.start('1.1', { scene: '1.1', buildings: [], saved: [], peopleSaved: 0, skirmishesWon: 0, retries: 0 })
   return battle
 }

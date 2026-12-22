@@ -5,7 +5,7 @@ import { cartHealthFraction, knowledgeRows, LossBanners } from '../story/knowled
 import { ALL_KNOWLEDGE } from '../story/progress';
 import { FINALE, FLOW, KNOWLEDGE_LOST, KNOWLEDGE_NAME, KNOWLEDGE_UI, MASTER } from '../story/texts';
 import { button, h, line } from './dom';
-import { KNOWLEDGE_ICON } from './finale';
+import { MASTER_ART } from './art';
 import { t } from './i18n';
 import { decoratePanel } from './ornament';
 import './knowledge.css';
@@ -13,9 +13,8 @@ import './knowledge.css';
 export type ToScreen = (x: number, z: number) => { x: number; y: number; visible: boolean };
 
 function icon(k: Knowledge, cls: string): HTMLElement {
-  const el = h('div', { class: cls, 'aria-hidden': 'true' });
-  el.innerHTML = KNOWLEDGE_ICON[k];
-  return el;
+  const img = h('img', { class: 'kn-art', src: MASTER_ART[k], alt: '', draggable: 'false', decoding: 'async' });
+  return h('div', { class: cls, 'aria-hidden': 'true' }, img);
 }
 
 /** Название знания на активном языке. */

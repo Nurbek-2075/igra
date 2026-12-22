@@ -1,6 +1,6 @@
 import type { CartState, SquadKind, SquadState } from '../core/types'
 import {
-  ARCHER_DISTANCE, MAP_HALF_SIZE, SEPARATION_PASSES, SQUAD_GAP, stats,
+  ARCHER_DISTANCE, MAP_HALF_SIZE, SEPARATION_PASSES, SOLDIERS, SQUAD_GAP, stats,
   TARGET_INTERVAL, TICKS_PER_SECOND, WAVE_SPACING,
 } from './balance'
 import { makeSquad } from './scenes'
@@ -159,7 +159,7 @@ export type Visible = (x: number, z: number) => boolean
 
 // Проверяем весь строй до добавления. Если видна вся карта, сценарий повторит попытку.
 export function spawnWave(units: SquadState[], kinds: readonly SquadKind[], visible: Visible,
-  anchor: Point = { x: 0, z: 0 }) {
+  anchor: Point = { x: 0, z: 0 }, count = SOLDIERS) {
   if (!kinds.length) return false
   const pending: SquadState[] = []
   const firstId = units.reduce((id, u) => Math.max(id, u.id + 1), 1)
@@ -176,7 +176,7 @@ export function spawnWave(units: SquadState[], kinds: readonly SquadKind[], visi
             visible(x - margin, z + margin) || visible(x + margin, z + margin)) continue
         if (units.some(u => living(u) && Math.hypot(u.x - x, u.z - z) < WAVE_SPACING)) continue
         if (pending.some(u => Math.hypot(u.x - x, u.z - z) < WAVE_SPACING)) continue
-        pending.push(makeSquad(firstId + pending.length, kinds[pending.length], 'enemy', x, z))
+        pending.push(makeSquad(firstId + pending.length, kinds[pending.length], 'enemy', x, z, 0, count))
         if (pending.length === kinds.length) {
           units.push(...pending)
           return true

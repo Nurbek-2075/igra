@@ -35,8 +35,16 @@
   opacity: 0;
   animation: knCardIn 0.6s ease forwards;
 }
-.kn-icon { width: clamp(40px, 7vh, 56px); height: clamp(40px, 7vh, 56px); color: var(--gold); }
-.kn-icon svg { width: 100%; height: 100%; display: block; }
+.kn-icon {
+  width: clamp(72px, 11vh, 96px);
+  height: clamp(72px, 11vh, 96px);
+  border: 1px solid var(--gold);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55), 0 0 0 2px rgba(212, 169, 79, 0.18);
+  overflow: hidden;
+  border-radius: 4px;
+  background: #14100c;
+}
+.kn-art { width: 100%; height: 100%; object-fit: cover; display: block; }
 .kn-name { font: 11px/1.2 var(--sans); color: var(--gold); letter-spacing: 0.22em; text-transform: uppercase; }
 .kn-who .kk { display: block; font-size: clamp(19px, 3vh, 24px); }
 .kn-who .ru { display: block; font-size: 13px; margin-top: 2px; }
@@ -107,17 +115,17 @@
   transition: opacity 1.2s ease, filter 1.2s ease;
 }
 .cart-icon {
-  width: 34px;
-  height: 34px;
-  padding: 4px;
+  width: 38px;
+  height: 38px;
+  padding: 0;
   box-sizing: border-box;
-  color: var(--gold);
-  background: rgba(14, 12, 10, 0.78);
-  border: 1px solid var(--gold-soft);
+  overflow: hidden;
+  background: rgba(14, 12, 10, 0.9);
+  border: 1.5px solid var(--gold);
   border-radius: 50%;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.7);
 }
-.cart-icon svg { width: 100%; height: 100%; display: block; }
+.cart-icon .kn-art { width: 100%; height: 100%; object-fit: cover; display: block; }
 .cart-hp { width: 44px; height: 5px; background: rgba(0, 0, 0, 0.6); border: 1px solid rgba(0, 0, 0, 0.7); overflow: hidden; }
 .cart-hp-fill { height: 100%; background: var(--green); transform-origin: left center; transition: transform 0.2s linear; }
 .cart-marker.low .cart-hp-fill { background: var(--red); }

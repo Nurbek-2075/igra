@@ -53,6 +53,9 @@ export interface ScreensDeps {
   onMenu?: () => void;
   onUnmount?: () => void;
   onLangRefreshRetreat?: (layer: HTMLElement) => void;
+  onZoomIn?: () => void;
+  onZoomOut?: () => void;
+  onResetCamera?: () => void;
 }
 
 interface Extra {
@@ -120,6 +123,9 @@ export class Screens implements FlowView {
     hud.onSelectAll = () => {
       voices.speak('khan', 'all');
     };
+    hud.onZoomIn = () => this.deps.onZoomIn?.();
+    hud.onZoomOut = () => this.deps.onZoomOut?.();
+    hud.onResetCamera = () => this.deps.onResetCamera?.();
   }
 
   private renderStubControls(scene: SceneId, layer: HTMLElement): void {

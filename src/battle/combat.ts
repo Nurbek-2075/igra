@@ -32,7 +32,8 @@ interface Incoming {
   source: SquadState
 }
 
-export function createCombat(allyHp = 1, abilities?: Abilities, onEvent?: (event: GameEvent) => void) {
+export function createCombat(allyHp = 1, abilities?: Abilities, onEvent?: (event: GameEvent) => void,
+  squadSize = SOLDIERS) {
   const fleeing = new Map<number, number>()
   const nextSearch = new Map<number, number>()
   const nextVolley = new Map<number, number>()
@@ -156,7 +157,7 @@ export function createCombat(allyHp = 1, abilities?: Abilities, onEvent?: (event
           }
           continue
         }
-        const lostPercent = hit.damage * 100 / (hp * SOLDIERS)
+        const lostPercent = hit.damage * 100 / (hp * squadSize)
         u.morale = Math.max(0, u.morale - lostPercent * MORALE_LOSS_PER_PERCENT)
       }
       if (u.mode === 'flee') {

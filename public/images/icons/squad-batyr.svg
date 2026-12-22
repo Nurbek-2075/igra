@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1b1412"/>
+      <stop offset="55%" stop-color="#47281a"/>
+      <stop offset="100%" stop-color="#9e5a23"/>
+    </linearGradient>
+    <radialGradient id="sun" cx="52%" cy="62%" r="55%">
+      <stop offset="0%" stop-color="#ffd980" stop-opacity="0.88"/>
+      <stop offset="45%" stop-color="#d48933" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#1b1412" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="blade" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0%" stop-color="#8b97a4"/>
+      <stop offset="60%" stop-color="#f2f6fa"/>
+      <stop offset="100%" stop-color="#ffd788"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" fill="url(#sky)"/>
+  <rect width="128" height="128" fill="url(#sun)"/>
+  <!-- Искры и пыль натиска -->
+  <circle cx="24" cy="36" r="2" fill="#ffd980" opacity="0.8"/>
+  <circle cx="102" cy="24" r="1.8" fill="#ffd980" opacity="0.9"/>
+  <circle cx="94" cy="68" r="1.5" fill="#ffd980" opacity="0.7"/>
+  <!-- Развевающийся бирюзовый плащ -->
+  <path d="M40 70 C18 72 8 88 4 114 C24 106 38 96 54 90 Z" fill="#12789a"/>
+  <path d="M42 74 C24 78 14 92 10 110 C24 102 36 92 48 86 Z" fill="#1ea0c6" opacity="0.65"/>
+  <!-- Силуэт боевого коня внизу -->
+  <path d="M0 128 L10 100 Q26 88 44 96 L52 128 Z" fill="#18120e" stroke="#d4a94f" stroke-opacity="0.35"/>
+  <path d="M12 102 Q20 88 32 90 L38 98" fill="none" stroke="#d4a94f" stroke-width="1.6"/>
+  <!-- Батыр в ламеллярном доспехе -->
+  <path d="M36 128 L42 74 Q58 62 78 66 L94 84 L98 128 Z" fill="#231c16" stroke="#d4a94f" stroke-width="1.4" stroke-opacity="0.65"/>
+  <path d="M46 78 H84 M44 88 H88 M44 98 H90 M46 108 H92" stroke="#d4a94f" stroke-width="1.1" stroke-opacity="0.4"/>
+  <!-- Шлем с меховой опушкой и плюмажем -->
+  <ellipse cx="64" cy="50" rx="11.5" ry="12.5" fill="#8b6040"/>
+  <path d="M48 48 Q50 26 64 16 Q78 26 80 48 Z" fill="#b4bec9" stroke="#d4a94f" stroke-width="1.4"/>
+  <path d="M46 48 Q64 41 82 48 L80 55 Q64 49 48 55 Z" fill="#5e3d24" stroke="#d4a94f" stroke-width="1"/>
+  <path d="M64 16 Q78 10 88 22 Q74 18 64 20 Z" fill="#b8432f"/>
+  <path d="M64 14 L64 8" stroke="#ffd980" stroke-width="2.5"/>
+  <!-- Изогнутая сабля (қылыш) -->
+  <path d="M78 82 C98 68 112 46 116 14 C106 38 92 58 72 74 Z" fill="url(#blade)" stroke="#3b2c1d" stroke-width="1"/>
+  <path d="M66 72 L84 88" stroke="#d4a94f" stroke-width="4" stroke-linecap="round"/>
+  <path d="M70 84 L58 96" stroke="#472b16" stroke-width="4.5" stroke-linecap="round"/>
+</svg>

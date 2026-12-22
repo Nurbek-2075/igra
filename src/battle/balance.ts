@@ -15,15 +15,29 @@ export const SQUAD_GAP = 2.4
 export const WAVE_SPACING = 16
 export const SEPARATION_PASSES = 6
 export const PICK_RADIUS = 8
-export const CAMERA = { min: 40, max: 320, initial: 100, speed: 0.75, rotation: 1.6, edge: 16, zoom: 0.0018 }
+export const CAMERA = { min: 40, max: 320, initial: 112, speed: 0.75, rotation: 1.6, edge: 16, zoom: 0.0018 }
 export const MARK_DURATION = 650
 export const DEFENSE_SECONDS = 90
+export const DEFENSE_SOLDIERS = 30
 export const REINFORCEMENT_FRONT = -64
 export const BANNER = { x: 0, z: 48, radius: 8 }
 export const RETRY_HP = 1.2
 export const REINFORCEMENTS = [
-  { at: 30, kinds: ['spear', 'batyr'] },
-  { at: 60, kinds: ['spear', 'spear', 'batyr'] },
+  { at: 25, kinds: ['spear', 'batyr', 'batyr'] },
+  { at: 55, kinds: ['spear', 'spear', 'batyr'] },
+] as const
+
+/** Эпичный стартовый строй сцены 1.1: 5×30 (150) наших против 4×30 (120) врагов = 270 воинов. */
+export const DEFENSE_OPENING = [
+  ['batyr', 'khanate', -50, 26],
+  ['spear', 'khanate', -18, 20],
+  ['archer', 'khanate', 0, 32],
+  ['spear', 'khanate', 18, 20],
+  ['batyr', 'khanate', 50, 26],
+  ['batyr', 'enemy', -42, -26],
+  ['spear', 'enemy', -14, -22],
+  ['spear', 'enemy', 14, -22],
+  ['batyr', 'enemy', 42, -26],
 ] as const
 
 export const CART_HP = 300

@@ -3,7 +3,7 @@ import type { SquadKind, SquadState } from '../core/types'
 import { createBattle } from './battle'
 
 function setup(kind: SquadKind = 'archer', enemyKind: SquadKind = 'spear', range = 20) {
-  const battle = createBattle(() => {})
+  const battle = createBattle(() => {}, { scale: 'classic' })
   battle.start('1.1', { scene: '1.1', buildings: [], saved: [], peopleSaved: 0, skirmishesWon: 0, retries: 0 })
   const units = battle.squads()
   const a = units.find(u => u.kind === kind && u.side === 'khanate')!

@@ -57,17 +57,21 @@ export function bindControls(field: HTMLElement, battle: BattleController,
     if (e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return
     if (e.target instanceof HTMLElement && (e.target.isContentEditable ||
         e.target.closest('input,textarea,select,button,[role="button"]'))) return
-    if (!/^(Digit[1-8]|Key[AEQ]|Space|Arrow(Up|Down|Left|Right))$/.test(e.code)) return
+    if (!/^(Digit[1-8]|Key[AEQ]|Space|Arrow(Up|Down|Left|Right)|Equal|Minus|NumpadAdd|NumpadSubtract)$/.test(e.code)) return
     e.preventDefault()
     if (e.repeat) return
     if (e.code === 'Space') battle.setPaused(!battle.isPaused())
     else if (e.code === 'KeyA' || e.code.startsWith('Digit')) selectByKey(battle, e.code)
+    else if (e.code === 'Equal' || e.code === 'NumpadAdd') camera.zoomBy(-180)
+    else if (e.code === 'Minus' || e.code === 'NumpadSubtract') camera.zoomBy(180)
     else camera.press(e.code)
   }, { signal })
   return {
     update: camera.update,
     reset(nextStart?: CameraView) { mark = null; camera.reset(nextStart) },
     focus: camera.focus,
+    zoomIn: () => camera.zoomBy(-180),
+    zoomOut: () => camera.zoomBy(180),
     mark: () => mark && mark.until > performance.now() ? mark : null,
     dispose: () => lifecycle.abort(),
   }

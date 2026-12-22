@@ -56,6 +56,10 @@ export function cameraControls(field: HTMLElement, world: Pick<WorldApi, 'setCam
       Object.assign(view, { x, z, yaw: 0, distance: CAMERA.initial })
       world.setCamera(view)
     },
+    zoomBy(delta: number) {
+      zoom(view, delta, setup)
+      world.setCamera(view)
+    },
     press(code: string) { keys.add(code) },
     update(dt: number) {
       const x = axis('ArrowRight', 'ArrowLeft') || edgeX

@@ -59,6 +59,7 @@ export function createField(root: HTMLElement, canvas: HTMLCanvasElement, battle
   battle.setVisibility((x, z) => world.toScreen(x, z).visible)
 
   let controls: ReturnType<typeof bindControls> | null = null
+  let activeScene: SceneId = '1.1'
   const startView = (scene: SceneId) => {
     const start = START_VIEW[scene]
     const aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight)
@@ -87,6 +88,7 @@ export function createField(root: HTMLElement, canvas: HTMLCanvasElement, battle
     /** Бой начался или начался заново. Вызывать после battle.start. */
     begin(scene: SceneId) {
       end()
+      activeScene = scene
       controls = bindControls(canvas, battle, world, {
         start: startView(scene),
         min: MIN_DISTANCE, max: MAX_DISTANCE,
@@ -97,6 +99,10 @@ export function createField(root: HTMLElement, canvas: HTMLCanvasElement, battle
     },
     /** Игрок ушёл с поля: приказы больше не принимаются. */
     end,
+    /** Приблизить / отдалить / сбросить камеру с кнопок интерфейса. */
+    zoomIn: () => controls?.zoomIn(),
+    zoomOut: () => controls?.zoomOut(),
+    resetView: () => controls?.reset(startView(activeScene)),
     /** Текущая метка приказа (для озвучки движения и атаки). */
     mark: () => controls?.mark() ?? null,
     update(dt: number) {

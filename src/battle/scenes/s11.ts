@@ -1,5 +1,5 @@
 import type { SquadState } from '../../core/types'
-import { BANNER, DEFENSE_SECONDS, REINFORCEMENT_FRONT, REINFORCEMENTS, TICKS_PER_SECOND } from '../balance'
+import { BANNER, DEFENSE_SECONDS, DEFENSE_SOLDIERS, REINFORCEMENT_FRONT, REINFORCEMENTS, TICKS_PER_SECOND } from '../balance'
 import { spawnWave, type Visible } from '../enemyAI'
 
 export interface Defense {
@@ -9,8 +9,8 @@ export interface Defense {
   retries: number
 }
 
-export function createDefense(retries: number) {
-  // Первая волна уже на карте в openingSquads().
+export function createDefense(retries: number, squadSize = DEFENSE_SOLDIERS) {
+  // Первая волна уже на карте в defenseSquads() (или openingSquads() в classic-режиме тестов).
   const state: Defense = { remaining: DEFENSE_SECONDS, wave: 1, retreat: false, retries }
   let tick = 0
   return {
@@ -22,8 +22,8 @@ export function createDefense(retries: number) {
       const next = REINFORCEMENTS[state.wave - 1]
       if (next && tick >= next.at * TICKS_PER_SECOND) {
         // Сначала пробуем север и фланги, оставляя свободным путь к знамени.
-        if (spawnWave(units, next.kinds, (x,z) => z > REINFORCEMENT_FRONT || visible(x,z)) ||
-            spawnWave(units, next.kinds, visible)) state.wave++
+        if (spawnWave(units, next.kinds, (x,z) => z > REINFORCEMENT_FRONT || visible(x,z), undefined, squadSize) ||
+            spawnWave(units, next.kinds, visible, undefined, squadSize)) state.wave++
       }
       state.remaining = Math.max(0, DEFENSE_SECONDS - Math.floor(tick / TICKS_PER_SECOND))
       state.retreat = state.remaining === 0

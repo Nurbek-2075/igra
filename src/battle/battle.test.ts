@@ -4,7 +4,7 @@ import { createBattle } from './battle'
 
 function setup() {
   const events: GameEvent[] = []
-  const battle = createBattle(event => events.push(event))
+  const battle = createBattle(event => events.push(event), { scale: 'classic' })
   const progress: Progress = {
     scene: '1.1', buildings: [], saved: [], peopleSaved: 0, skirmishesWon: 0, retries: 0,
   }
