@@ -13,6 +13,13 @@ export const START_VIEW: Record<SceneId, CameraView> = {
   '2.5': { x: CAMP.x, z: CAMP.z + 16, distance: 34, yaw: 0.25 },
 };
 
+/** Начальный вид под форму экрана: в бою на узком экране отходим дальше, чтобы видеть весь строй. */
+export function startView(scene: SceneId, aspect: number): CameraView {
+  const view = START_VIEW[scene];
+  const fight = scene === '1.1' || scene === '1.2' || scene === '2.2' || scene === '2.4';
+  return { ...view, distance: fight ? Math.min(170, Math.max(view.distance, 144 / aspect)) : view.distance };
+}
+
 /** Точка пути: x, высота над землёй, z. */
 type Point = [x: number, above: number, z: number];
 
@@ -27,7 +34,7 @@ const C = CAMP;
 
 const FLIGHTS: Partial<Record<SceneId, Flight>> = {
   // Низко над травой сквозь дождь, потом вверх: видно всё поле.
-  '1.1': { seconds: 7, eye: [[-88, 5, 74], [-52, 6, 62], [-20, 17, 66]], look: [[-20, 2, 10], [0, 2, -8], [6, 1, 0]] },
+  '1.1': { seconds: 5.5, eye: [[-88, 5, 74], [-52, 6, 62], [-20, 17, 66]], look: [[-20, 2, 10], [0, 2, -8], [6, 1, 0]] },
   // Вдоль дороги каравана.
   '1.2': { seconds: 7, eye: [[-40, 26, 52], [-78, 12, 38], [-112, 13, 40]], look: [[60, 2, 0], [-60, 2, 2], [-112, 1.5, 0]] },
   // От гор к ставке.

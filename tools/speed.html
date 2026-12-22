@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <title>Замер скорости</title>
+    <link rel="icon" href="data:," />
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #15120e; color: #f3e9d2; font: 18px/1.45 system-ui, sans-serif; }
+      /* Ровно 1920×1080 точек, как в ТЗ, на любом экране: картинка только уменьшена по окну. */
+      canvas { display: block; width: 100vw; height: 100vh; object-fit: contain; }
+      #result { position: fixed; left: 24px; top: 24px; max-width: 760px; padding: 16px 24px; background: rgba(14, 12, 10, .86); border: 1px solid #d4a94f; }
+      #fps { font-size: 56px; line-height: 1.1; font-weight: 700; }
+      .good { color: #9ccf72; } .bad { color: #ff8a6b; }
+      pre { margin: 8px 0 0; white-space: pre-wrap; font: 14px/1.4 ui-monospace, monospace; }
+    </style>
+  </head>
+  <body>
+    <canvas id="world"></canvas>
+    <div id="result"><div id="fps">Загрузка…</div><div id="note"></div><pre id="errors"></pre></div>
+    <script type="module" src="./speed.ts"></script>
+  </body>
+</html>
