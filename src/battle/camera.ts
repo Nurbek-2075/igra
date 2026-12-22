@@ -11,12 +11,18 @@ export function advanceCamera(v: CameraView, x: number, z: number, turn: number,
   v.z = bound(v.z + (z * c - x * s) * scale)
 }
 
-export function zoom(v: CameraView, delta: number) {
-  v.distance = Math.max(CAMERA.min, Math.min(CAMERA.max, v.distance * Math.exp(delta * CAMERA.zoom)))
+export interface CameraSetup {
+  start: CameraView
+  min: number
+  max: number
 }
 
-export function cameraControls(field: HTMLElement, world: Pick<WorldApi, 'setCamera'>, signal: AbortSignal) {
-  const view: CameraView = { x: 0, z: 0, distance: CAMERA.initial, yaw: 0 }
+export function zoom(v: CameraView, delta: number, limits: Pick<CameraSetup, 'min' | 'max'> = CAMERA) {
+  v.distance = Math.max(limits.min, Math.min(limits.max, v.distance * Math.exp(delta * CAMERA.zoom)))
+}
+
+export function cameraControls(field: HTMLElement, world: Pick<WorldApi, 'setCamera'>, signal: AbortSignal, setup?: CameraSetup) {
+  const view: CameraView = setup ? { ...setup.start } : { x: 0, z: 0, distance: CAMERA.initial, yaw: 0 }
   const keys = new Set<string>()
   let edgeX = 0, edgeZ = 0
   const clear = () => { edgeX = edgeZ = 0 }
@@ -31,7 +37,7 @@ export function cameraControls(field: HTMLElement, world: Pick<WorldApi, 'setCam
   window.addEventListener('keyup', e => keys.delete(e.code), { signal })
   field.addEventListener('wheel', e => {
     e.preventDefault()
-    zoom(view, e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? field.clientHeight : 1))
+    zoom(view, e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? field.clientHeight : 1), setup)
     world.setCamera(view)
   }, { passive: false, signal })
   const axis = (a: string, b: string) => Number(keys.has(a)) - Number(keys.has(b))

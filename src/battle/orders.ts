@@ -1,7 +1,7 @@
 import type { WorldApi, SquadState } from '../core/types'
 import type { BattleController } from './battle'
 import { PICK_RADIUS, MARK_DURATION } from './balance'
-import { cameraControls } from './camera'
+import { cameraControls, type CameraSetup } from './camera'
 
 type Point = { x: number; z: number }
 export type OrderMark = Point & { attack: boolean; until: number }
@@ -35,10 +35,10 @@ export function selectByKey(battle: BattleController, code: string) {
 }
 
 export function bindControls(field: HTMLElement, battle: BattleController,
-  world: Pick<WorldApi, 'setCamera' | 'pickGround'>) {
+  world: Pick<WorldApi, 'setCamera' | 'pickGround'>, setup?: CameraSetup) {
   const lifecycle = new AbortController()
   const { signal } = lifecycle
-  const camera = cameraControls(field, world, signal)
+  const camera = cameraControls(field, world, signal, setup)
   let mark: OrderMark | null = null
   // Слушаем только поверхность игры. Панели и кнопки находятся над ней.
   field.addEventListener('pointerdown', e => {

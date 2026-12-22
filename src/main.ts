@@ -23,13 +23,21 @@ export function onGameEvent(listener: (event: GameEvent) => void) {
 }
 
 async function boot() {
-  const { mountPreview } = await import('./battle/preview')
-  const draw = mountPreview(app, battle, onGameEvent)
+  const canvas = document.createElement('canvas')
+  const flat = new URLSearchParams(location.search).get('preview') === '1'
+  let draw: (dt: number) => void
+  if (!flat && canvas.getContext('webgl2', { antialias: true, powerPreference: 'high-performance' })) {
+    const { mountBattlefield } = await import('./battle/battlefield')
+    draw = await mountBattlefield(app, canvas, battle, scene, onGameEvent)
+  } else {
+    const { mountPreview } = await import('./battle/preview')
+    draw = mountPreview(app, battle, onGameEvent)
+  }
   battle.start(scene, progress)
   draw(0)
   let last = performance.now()
   function frame(now: number) {
-    const dt = Math.max(0, (now - last) / 1000)
+    const dt = document.hidden ? 0 : Math.max(0, (now - last) / 1000)
     battle.update(dt)
     last = now
     draw(dt)

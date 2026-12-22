@@ -63,3 +63,14 @@ it('камера учитывает поворот, ограничивает ц�
   zoom(v, 100000)
   expect(v.distance).toBe(320)
 })
+
+it('камера 3D сразу реагирует на обратную прокрутку после достижения предела', () => {
+  const view = { x: 0, z: 8, yaw: 0, distance: 74 }
+  const limits = { min: 14, max: 170 }
+  zoom(view, 100000, limits)
+  expect(view.distance).toBe(170)
+  zoom(view, -10, limits)
+  expect(view.distance).toBeLessThan(170)
+  zoom(view, -100000, limits)
+  expect(view.distance).toBe(14)
+})
