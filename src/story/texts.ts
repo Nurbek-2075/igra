@@ -13,6 +13,11 @@ export const MENU = {
   continue: { kk: 'Жалғастыру', ru: 'Продолжить' },
   soundOn: { kk: 'Дыбыс: қосулы', ru: 'Звук включён' },
   soundOff: { kk: 'Дыбыс: өшірулі', ru: 'Звук выключен' },
+  graphicsAuto: { kk: 'Графика: авто', ru: 'Графика: авто' },
+  graphicsLow: { kk: 'Графика: төмен', ru: 'Графика: низкая' },
+  graphicsMedium: { kk: 'Графика: орташа', ru: 'Графика: средняя' },
+  graphicsHigh: { kk: 'Графика: жоғары', ru: 'Графика: высокая' },
+  graphicsUltra: { kk: 'Графика: ультра', ru: 'Графика: ультра' },
   letters: 'ә ғ қ ң ө ұ ү һ і',
 } satisfies Record<string, Line | string>;
 

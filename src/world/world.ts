@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Building, CameraView, CartState, GameEvent, Knowledge, SceneId, SquadState, WorldApi } from '../core/types';
+import { GRAPHICS_EVENT, type Building, type CameraView, type CartState, type GameEvent, type GraphicsPreset, type Knowledge, type SceneId, type SquadState, type WorldApi } from '../core/types';
 import { createBirds } from '../fx/ambient/birds';
 import { Fires, Particles } from '../fx/ambient/particles';
 import { createRain } from '../fx/ambient/rain';
@@ -16,9 +16,10 @@ import { createBalbals } from '../models/steppe';
 import { Grass } from './grass';
 import { FIELD_HALF, heightAt } from './height';
 import { Light } from './light';
+import './mist';
 import { createNoiseTexture } from './noise';
 import { Post } from './post';
-import { applyQuality, QualityGuard } from './quality';
+import { applyQuality, QualityGuard, readGraphics } from './quality';
 import { createRiver } from './river';
 import { shared } from './shared';
 import { Sky } from './sky';
@@ -119,6 +120,9 @@ export class World implements WorldApi {
     this.observer.observe(canvas);
     this.resize();
     this.ready = this.loadModels();
+    // Настройка графики из меню: сохранённая при старте и новая при каждом выборе.
+    this.setGraphics(readGraphics());
+    window.addEventListener(GRAPHICS_EVENT, (e) => this.setGraphics((e as CustomEvent<GraphicsPreset>).detail));
 
     // Пропуск пролёта ловим раньше всех: иначе пробел заодно поставит паузу, а клик отдаст приказ.
     const skip = (e: Event) => {
@@ -269,6 +273,12 @@ export class World implements WorldApi {
   /** Закончить пролёт сразу: камера встаёт в начальный вид сцены. */
   skipFlight(): void {
     this.endFlight();
+  }
+
+  /** Пресет графики: низкая, средняя, высокая, ультра или авто. */
+  setGraphics(preset: GraphicsPreset): void {
+    this.quality.setPreset(preset);
+    applyQuality(this, this.quality.level);
   }
 
   /** Подробность войска: до какого расстояния полные модели и тени, какую часть воинов рисовать. */

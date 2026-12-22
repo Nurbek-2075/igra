@@ -63,7 +63,7 @@ export class Light {
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.bias = -0.0005;
     this.sun.shadow.normalBias = 0.07;
-    this.sun.shadow.radius = 2.5;
+    this.sun.shadow.radius = 3;
     scene.add(this.sun, this.sun.target, this.ambient);
     scene.fog = this.fog;
   }

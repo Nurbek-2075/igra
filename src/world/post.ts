@@ -67,24 +67,31 @@ export function toSceneColor(screen: THREE.Color, exposureInv: number, out: THRE
 export const postUniforms = () => ({ uPost: shared.uPost, uExposureInv: shared.uExposureInv });
 
 const GRADE = {
-  uniforms: { tDiffuse: { value: null }, uAct: shared.uAct },
+  uniforms: { tDiffuse: { value: null }, uAct: shared.uAct, uTime: shared.uTime, uEpic: { value: 0 } },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
     void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: /* glsl */ `
     uniform sampler2D tDiffuse;
     uniform float uAct;
+    uniform float uTime;
+    uniform float uEpic;
     varying vec2 vUv;
     void main() {
       vec3 c = texture2D(tDiffuse, vUv).rgb;
       float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
       // 1457 — холоднее и бледнее, 1465 — теплее и сочнее.
       c = mix(vec3(l), c, mix(0.9, 1.1, uAct));
-      c = (c - 0.5) * mix(1.04, 1.07, uAct) + 0.5;
+      c = (c - 0.5) * (mix(1.04, 1.07, uAct) + uEpic * 0.05) + 0.5;
       vec3 warm = mix(vec3(0.97, 1.0, 1.05), vec3(1.04, 1.0, 0.94), uAct);
       c *= mix(vec3(1.0), warm, smoothstep(0.15, 0.85, l) * 0.8);
+      // Ультра: тёплые света и холодные тени, как в кино, и лёгкое зерно плёнки.
+      vec3 shadowTint = mix(vec3(0.95, 0.99, 1.06), vec3(0.94, 1.0, 1.05), uAct);
+      c *= mix(vec3(1.0), shadowTint, uEpic * smoothstep(0.5, 0.05, l));
+      float grain = fract(sin(dot(vUv * 1000.0 + fract(uTime * 7.3) * 91.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+      c += grain * 0.018 * uEpic;
       vec2 d = vUv - 0.5;
-      c *= 1.0 - dot(d, d) * 0.6;
+      c *= 1.0 - dot(d, d) * (0.6 + uEpic * 0.25);
       gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
     }`,
 };
@@ -92,6 +99,7 @@ const GRADE = {
 export class Post {
   private readonly composer: EffectComposer;
   private readonly bloom: UnrealBloomPass;
+  private readonly grade: ShaderPass;
   private ratio = 0;
   private width = 0;
   private height = 0;
@@ -104,7 +112,8 @@ export class Post {
     this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.42, 0.55, 0.88);
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
-    this.composer.addPass(new ShaderPass(GRADE));
+    this.grade = new ShaderPass(GRADE);
+    this.composer.addPass(this.grade);
   }
 
   /** level — уровень авто-качества: с 2 нет свечения, с 3 нет постобработки вообще. */
@@ -119,7 +128,9 @@ export class Post {
     }
     this.sync();
     this.bloom.enabled = level < 2;
-    this.bloom.strength = 0.32 + shared.uAct.value * 0.14;
+    const epic = level === 0 ? 1 : 0;
+    this.bloom.strength = 0.32 + shared.uAct.value * 0.14 + epic * 0.12;
+    this.grade.uniforms.uEpic.value = epic;
     this.composer.render();
   }
 

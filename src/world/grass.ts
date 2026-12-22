@@ -16,8 +16,8 @@ export class Grass {
 
   constructor(noise: THREE.Texture) {
     this.group.name = 'grass';
-    this.addLayer(noise, 96, 24000, 0.82, 77, 0);
-    this.addLayer(noise, 230, 26000, 1.5, 78, 40);
+    this.addLayer(noise, 96, 34000, 0.82, 77, 0);
+    this.addLayer(noise, 230, 36000, 1.5, 78, 40);
   }
 
   setDensity(density: number): void {
