@@ -23,7 +23,7 @@ import { createWorld } from './world/world'
 
 const FIGHTS: readonly SceneId[] = ['1.1', '1.2', '2.2', '2.4']
 /** Сцены, где бой сам доходит до победы и поражения. В остальных пока остаются временные кнопки. */
-const FINISHED: readonly SceneId[] = ['1.1']
+const FINISHED: readonly SceneId[] = ['1.1', '1.2']
 
 export function startGame(app: HTMLElement, canvas: HTMLCanvasElement, first: SceneId | null,
   subscribe: (listener: (event: GameEvent) => void) => void) {

@@ -29,3 +29,24 @@
   text-shadow: 0 1px 4px #000, 0 0 12px #000;
   pointer-events: none;
 }
+
+/* Панель каравана: цель, здоровье повозок и потери уже показывает интерфейс. Остаются счёт погонь и кнопка «К каравану». */
+#app #caravan {
+  top: 74px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 6px 8px 6px 16px;
+  background: rgba(14, 12, 10, 0.86);
+}
+#app #caravan[hidden], .flying > #caravan { display: none !important; }
+#app #caravan :is(p, span, .carts, .alert, small) { display: none; }
+#app #caravan strong { font: 600 13px var(--sans); color: var(--gold); }
+#app #caravan button {
+  margin: 0;
+  padding: 6px 14px;
+  background: #282014;
+  cursor: pointer;
+  font: 14px var(--serif);
+}

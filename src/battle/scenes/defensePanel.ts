@@ -70,7 +70,9 @@ export function mountDefensePanel(root: HTMLElement, battle: BattleController,
     action.blur()
   }
   subscribe(event => {
-    if (!('scene' in event) || event.scene !== '1.1') return
+    if (!('scene' in event)) return
+    if (event.type === 'sceneStart') panel.hidden = event.scene !== '1.1'
+    if (event.scene !== '1.1') return
     ended = event.type !== 'sceneStart'
     panel.classList.toggle('result', ended)
     last = ''

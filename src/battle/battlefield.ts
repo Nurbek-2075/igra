@@ -5,8 +5,9 @@ import { START_VIEW } from '../world/cameraPaths'
 import type { BattleController } from './battle'
 import { bindControls } from './orders'
 import { createKhanBanner } from '../models/banners'
-import { BANNER } from './balance'
+import { BANNER, CARAVAN_END } from './balance'
 import { mountDefensePanel } from './scenes/defensePanel'
+import { mountCaravanPanel } from './scenes/caravanPanel'
 
 // Кольцо повторяет рельеф по обеим кромкам, в том числе на склоне.
 function groundRing(world: WorldApi) {
@@ -54,10 +55,13 @@ export function createField(root: HTMLElement, canvas: HTMLCanvasElement, battle
   battle.setVisibility((x, z) => world.toScreen(x, z).visible)
 
   let controls: ReturnType<typeof bindControls> | null = null
-  // Панели 1.1 нужны только начала боя: победу и поражение показывает интерфейс.
-  let announce: (event: GameEvent) => void = () => {}
-  const defense = mountDefensePanel(root, battle, listener => { announce = listener }, () => controls?.reset())
+  // Панелям боя сообщаем только о начале: потери, победу и поражение показывает интерфейс.
+  const panels: ((event: GameEvent) => void)[] = []
+  const listen = (listener: (event: GameEvent) => void) => { panels.push(listener) }
+  const defense = mountDefensePanel(root, battle, listen, () => controls?.reset())
+  const caravan = mountCaravanPanel(root, battle, listen, () => controls?.reset(), (x, z) => controls?.focus(x, z))
   const panel = root.querySelector<HTMLElement>('#defense')!
+  const caravanPanel = root.querySelector<HTMLElement>('#caravan')!
   panel.hidden = true
 
   function end() {
@@ -65,7 +69,7 @@ export function createField(root: HTMLElement, canvas: HTMLCanvasElement, battle
     controls = null
     for (const ring of [...rings, marker, rally]) ring.hide()
     banner.visible = false
-    panel.hidden = true
+    panel.hidden = caravanPanel.hidden = true
   }
 
   return {
@@ -78,13 +82,17 @@ export function createField(root: HTMLElement, canvas: HTMLCanvasElement, battle
         start: { ...start, distance: Math.min(MAX_DISTANCE, Math.max(start.distance, 144 / aspect)) },
         min: MIN_DISTANCE, max: MAX_DISTANCE,
       })
-      announce({ type: 'sceneStart', scene })
+      for (const tell of panels) tell({ type: 'sceneStart', scene })
+      // Приказ отходить появится через 90 секунд.
+      panel.hidden = true
+      if (battle.caravan()) rally.place(CARAVAN_END, 0, 10)
     },
     /** Игрок ушёл с поля: приказы больше не принимаются. */
     end,
     update(dt: number) {
       if (!controls) return
       defense()
+      caravan()
       if (!banner.visible && battle.defense()?.retreat) {
         banner.visible = true
         panel.hidden = false
