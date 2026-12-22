@@ -12,7 +12,6 @@ import { Khans } from '../models/khans';
 import { CameraFlight, startView } from './cameraPaths';
 import { Camp } from './camp';
 import { createFlora } from './flora';
-import { createBalbals } from '../models/steppe';
 import { Grass } from './grass';
 import { FIELD_HALF, heightAt } from './height';
 import { Light } from './light';
@@ -98,7 +97,7 @@ export class World implements WorldApi {
     this.light = new Light(this.scene);
     this.sky = new Sky(noise);
     this.grass = new Grass(noise);
-    this.scene.add(this.sky.mesh, createTerrain(noise), createRiver(noise), createFlora(), createBalbals(), this.grass.group, this.columns.group);
+    this.scene.add(this.sky.mesh, createTerrain(noise), createRiver(noise), createFlora(), this.grass.group, this.columns.group);
 
     this.battleFires = new Fires(noise);
     this.cartFires = new Fires(noise);

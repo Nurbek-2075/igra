@@ -66,6 +66,27 @@ export function toSceneColor(screen: THREE.Color, exposureInv: number, out: THRE
 
 export const postUniforms = () => ({ uPost: shared.uPost, uExposureInv: shared.uExposureInv });
 
+/**
+ * Перед свечением: «не-числа» (NaN, бесконечность) из отдельных пикселей заменяем нулём и
+ * ограничиваем яркость. Без этого на встроенных видеокартах Intel свечение размазывало
+ * такой пиксель на пол-экрана чёрным прямоугольником.
+ */
+const SANITIZE = {
+  uniforms: { tDiffuse: { value: null } },
+  vertexShader: /* glsl */ `
+    varying vec2 vUv;
+    void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: /* glsl */ `
+    uniform sampler2D tDiffuse;
+    varying vec2 vUv;
+    void main() {
+      vec4 c = texture2D(tDiffuse, vUv);
+      // Intel при сглаживании превращает «не-число» в огромное значение — его тоже убираем.
+      bool bad = any(isnan(c)) || any(isinf(c)) || max(c.r, max(c.g, c.b)) > 64.0;
+      gl_FragColor = bad ? vec4(0.0, 0.0, 0.0, 1.0) : vec4(min(c.rgb, vec3(32.0)), c.a);
+    }`,
+};
+
 const GRADE = {
   uniforms: { tDiffuse: { value: null }, uAct: shared.uAct, uTime: shared.uTime, uEpic: { value: 0 } },
   vertexShader: /* glsl */ `
@@ -100,6 +121,11 @@ export class Post {
   private readonly composer: EffectComposer;
   private readonly bloom: UnrealBloomPass;
   private readonly grade: ShaderPass;
+  /**
+   * На встроенных видеокартах Intel полные модели воинов в буфере постобработки дают неверный цвет
+   * (белые пятна на отрядах). Там постобработку не включаем: картинка как без неё, всё остальное работает.
+   */
+  private readonly safeMode: boolean;
   private ratio = 0;
   private width = 0;
   private height = 0;
@@ -107,8 +133,13 @@ export class Post {
   constructor(private readonly renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera) {
     // Свой буфер с MSAA: обычное сглаживание холста в постобработке не работает.
     const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
+    const gl = renderer.getContext();
+    const info = gl.getExtension('WEBGL_debug_renderer_info');
+    const gpu = String(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
+    this.safeMode = /intel/i.test(gpu);
     this.composer = new EffectComposer(renderer, target);
     this.composer.addPass(new RenderPass(scene, camera));
+    this.composer.addPass(new ShaderPass(SANITIZE));
     this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.42, 0.55, 0.88);
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
@@ -118,7 +149,7 @@ export class Post {
 
   /** level — уровень авто-качества: с 2 нет свечения, с 3 нет постобработки вообще. */
   render(scene: THREE.Scene, camera: THREE.Camera, level: number): void {
-    const on = level < 3;
+    const on = level < 3 && !this.safeMode;
     shared.uPost.value = on ? 1 : 0;
     shared.uExposureInv.value = 0.6 / this.renderer.toneMappingExposure;
     this.fixFog(scene, on);

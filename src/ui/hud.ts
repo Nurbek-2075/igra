@@ -5,6 +5,7 @@ import { ALL_KNOWLEDGE } from '../story/progress';
 import { ABILITY_ART, SQUAD_ART } from './art';
 import { KNOWLEDGE_ICON } from './finale';
 import { h } from './dom';
+import { createGraphicsButton } from './graphics';
 import { t } from './i18n';
 import { decoratePanel } from './ornament';
 
@@ -99,6 +100,7 @@ export class Hud {
           h('div', { class: 'hud-goal' }, h('span', { class: 'kk', text: t(goal) })),
           this.timerEl,
           this.pauseBtn,
+          createGraphicsButton('btn small hud-gfx'),
         ),
         balance,
       ),

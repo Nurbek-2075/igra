@@ -1,6 +1,7 @@
 import { safeStore } from '../story/progress';
 import { FINALE, MENU } from '../story/texts';
 import { createLangToggle, h } from './dom';
+import { createGraphicsButton } from './graphics';
 import { t } from './i18n';
 import { band } from './ornament';
 import './menu.css';
@@ -159,7 +160,7 @@ export function createMenu(canContinue: boolean, actions: MenuActions): HTMLElem
     nav,
   );
 
-  const topbar = h('header', { class: 'mm-topbar' }, soundBtn, createLangToggle('lang-toggle mm-lang'));
+  const topbar = h('header', { class: 'mm-topbar' }, soundBtn, createGraphicsButton('mm-icon-btn mm-gfx'), createLangToggle('lang-toggle mm-lang'));
   const footer = h(
     'footer',
     { class: 'mm-footer' },
