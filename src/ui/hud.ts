@@ -82,7 +82,9 @@ export class Hud {
     decoratePanel(this.squadsEl);
 
     const abilitiesEl = decoratePanel(h('div', { class: 'hud-abilities' }));
+    const afterCaravan = scene === '2.2' || scene === '2.4';
     for (const name of ['uran', 'feint', 'kui'] as const) {
+      if (name === 'kui' && !afterCaravan && !progress.saved.includes('kui')) continue;
       const locked = name === 'kui' && !progress.saved.includes('kui');
       const cd = h('div', { class: 'cd' });
       const cdText = h('div', { class: 'cd-text' });

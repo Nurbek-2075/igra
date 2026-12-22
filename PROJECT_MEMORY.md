@@ -20,9 +20,8 @@
 
 - **`src/core/events.ts`**: шина `on/emit`; тип выбирается вручную, т.к. в `types.ts` строка `sceneStart | victory | defeat` склеена в один вариант (`Extract` не сработает).
 - **`src/core/loop.ts` и `src/core/save.ts`**: указаны в `CLAUDE.md`/`ТЗ.md`, но в текущей версии цикл находится в `src/main.ts`, а сохранение — в `src/story/progress.ts`. Согласовать с У1/У2 при стыковке.
-- **Победа/поражение**: сюжет ловит `{type:'victory'|'defeat', scene}`. Для `1.2` при победе читает `battle.carts()` и сохраняет знания со статусом ≠ `lost`. Сцена `2.1` пока завершается напрямую через `flow.victory` без `emit('victory')`.
+- **Победа/поражение**: сюжет ловит `{type:'victory'|'defeat', scene}`. Для `1.2` при победе читает `battle.carts()` и сохраняет знания со статусом ≠ `lost`. Сцена `2.1` сохраняет `buildings` и отправляет `emit({ type: 'victory', scene: '2.1' })`.
 - **`main.ts`**: сейчас минимальная версия с `BattleStub`, `stubButtons: true`, заглушками `showBuilding`/`toScreen` и обработкой `Space` (пауза). При подключении `main.ts` и `orders.ts` У2 — убрать дублирующую обработку `Space`, сохранить подключение `Flow`, `Screens`, `sfx` (до `flow.boot()`), `music`, подписок на события и цикла `update`.
-- **Мелкий долг в заглушке и HUD**: `BattleStub.useAbility()` не эмитит `ability`; `BattleStub` не учитывает `boost` (`retries`) при расчёте `alive`; `kui` в HUD пишет «Знание утрачено» до прохождения `1.2`.
 - **Контракт**: предложить втроём обсудить `isPaused`/`selected`/`maxCooldown` в `BattleApi` (для `kui` сейчас взято 45 с), а также `maxHealth` для отрядов/повозок (`CART_MAX_HEALTH = 300`).
 - **`retries` в `Progress`**: число поражений в текущей сцене (+20% здоровья в бою), обнуляется при переходе дальше.
 
