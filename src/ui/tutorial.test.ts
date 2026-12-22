@@ -136,6 +136,10 @@ class FakeElement {
         const expected = selector.slice('[data-marker="'.length, -2);
         return el.getAttribute('data-marker') === expected;
       }
+      if (selector.startsWith('[data-cinema-step="') && selector.endsWith('"]')) {
+        const expected = selector.slice('[data-cinema-step="'.length, -2);
+        return el.getAttribute('data-cinema-step') === expected;
+      }
       return el.tagName.toLowerCase() === selector.toLowerCase();
     };
     for (const child of this.children) {
@@ -214,6 +218,7 @@ describe('TutorialFlow — автомат интерактивного обуч�
     expect(flow.notifySelect(['archer'], 'card')).toBe(true);
     expect(flow.firstShotChecks.archerSelected).toBe(true);
     expect(flow.nudgeActive).toBe(false);
+    expect(flow.consumeCameraGlides()).toEqual(['archerAim']);
 
     expect(flow.notifyOrder('attack')).toBe(true);
     expect(flow.firstShotChecks.attacked).toBe(true);
@@ -622,6 +627,101 @@ describe('createTutorial — слой маркеров, колбэки и очи
       view.stop();
       expect(body.querySelector('.tut-world-layer')).toBeNull();
       expect(view.active).toBe(false);
+    });
+  });
+
+  it('cinema prototype initialStage=firstShot: .tut-big-key -> archerAim -> .tut-big-mouse -> .tut-big-success', () => {
+    setLang('kk');
+    withFakeDom(() => {
+      const onCameraGlide = vi.fn();
+      const view = createTutorial({
+        initialStage: 'firstShot',
+        onMaskChange: vi.fn(),
+        onBattlePauseHint: vi.fn(),
+        onCameraGlide,
+      });
+
+      expect(onCameraGlide).toHaveBeenCalledWith('archer');
+      expect(view.el.querySelector('.tut-big-key')).not.toBeNull();
+      expect(view.el.querySelector('.tut-big-mouse')).toBeNull();
+      expect(view.el.querySelector('.tut-cinema-caption')!.textContent).toBe('Мергендерді таңда');
+
+      view.notifySelect(['archer'], 'card');
+      expect(onCameraGlide).toHaveBeenCalledWith('archerAim');
+      expect(view.el.querySelector('.tut-big-key')).toBeNull();
+      expect(view.el.querySelector('.tut-big-mouse')).not.toBeNull();
+      expect(view.el.querySelector('.tut-cinema-caption')!.textContent).toBe('Жауға оқ жаудыр');
+
+      view.notifyOrder('attack');
+      expect(onCameraGlide).toHaveBeenCalledWith('enemyHit');
+      expect(view.el.querySelector('.tut-big-success')).not.toBeNull();
+      view.dispose();
+    });
+  });
+
+  it('battleTimeScale и cinema-виджеты всех 7 этапов', () => {
+    setLang('kk');
+    withFakeDom(() => {
+      const onCameraGlide = vi.fn();
+      const view = createTutorial({
+        onMaskChange: vi.fn(),
+        onBattlePauseHint: vi.fn(),
+        onCameraGlide,
+      });
+
+      // Stage 1: intro (0x, ENTER)
+      expect(view.battleTimeScale).toBe(0);
+      expect(view.el.querySelector('[data-cinema-step="enter"]')).not.toBeNull();
+      (view.el.querySelector('.tut-btn-primary') as unknown as { listeners: Map<string, Array<(e: unknown) => void>> })
+        .listeners.get('click')![0]({ stopPropagation() {} });
+
+      // Stage 2: camera (0x, arrows -> scroll mouse)
+      expect(view.battleTimeScale).toBe(0);
+      expect(view.el.querySelector('[data-cinema-step="arrows"]')).not.toBeNull();
+      view.notifyCamera('pan');
+      expect(view.el.querySelector('[data-cinema-step="scroll"]')).not.toBeNull();
+      view.notifyCamera('zoom');
+
+      // Stage 3: firstShot (0.22x -> 1x on volley)
+      expect(view.battleTimeScale).toBeCloseTo(0.22);
+      expect(view.el.querySelector('[data-cinema-step="key3"]')).not.toBeNull();
+      view.notifySelect(['archer'], 'world');
+      expect(view.el.querySelector('[data-cinema-step="rmb"]')).not.toBeNull();
+      expect(view.el.querySelector('.tut-big-subhint')!.textContent).toBe('Доңғалақ — зум');
+      view.notifyOrder('attack');
+      expect(view.battleTimeScale).toBe(1);
+      expect(view.el.querySelector('[data-cinema-step="volley"]')).not.toBeNull();
+      view.update(1.6);
+
+      // Stage 4: tactics (0.22x, [2] -> moveRmb + RPS)
+      expect(view.battleTimeScale).toBeCloseTo(0.22);
+      expect(view.el.querySelector('.tut-cinema-rps')).not.toBeNull();
+      expect(view.el.querySelector('[data-cinema-step="key2"]')).not.toBeNull();
+      view.notifySelect(['spear'], 'world');
+      expect(view.el.querySelector('[data-cinema-step="moveRmb"]')).not.toBeNull();
+      view.notifyOrder('move');
+
+      // Stage 5: army (0.22x, [A] -> wingLmb -> space)
+      expect(view.battleTimeScale).toBeCloseTo(0.22);
+      expect(view.el.querySelector('[data-cinema-step="keyA"]')).not.toBeNull();
+      view.notifySelect(['archer', 'spear'], 'all');
+      expect(view.el.querySelector('[data-cinema-step="wingLmb"]')).not.toBeNull();
+      view.notifyWing();
+      expect(view.el.querySelector('[data-cinema-step="space"]')).not.toBeNull();
+      view.notifyPause();
+
+      // Stage 6: ability (0.22x, uran medallion + glide 'ability')
+      expect(view.battleTimeScale).toBeCloseTo(0.22);
+      expect(onCameraGlide).toHaveBeenCalledWith('ability');
+      expect(view.el.querySelector('[data-cinema-step="uran"]')).not.toBeNull();
+      view.notifyAbility('uran');
+
+      // Stage 7: freedom (1x, open field + done button)
+      expect(view.battleTimeScale).toBe(1);
+      expect(view.el.querySelector('.tut-big-prompt')).toBeNull();
+      expect(view.el.querySelector('.tut-cinema-done-btn')).not.toBeNull();
+      view.dispose();
+      expect(view.battleTimeScale).toBe(1);
     });
   });
 });

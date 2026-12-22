@@ -1,6 +1,6 @@
 import type { AbilityName, SquadKind } from '../core/types';
 import { TUTORIAL } from '../story/texts';
-import { KHAN_ART } from './art';
+import { ABILITY_ART, KHAN_ART } from './art';
 import { h } from './dom';
 import type { HudVisibilityMask } from './hud';
 import { t } from './i18n';
@@ -24,9 +24,11 @@ export type TutorialCameraCue =
   | 'introSweep'
   | 'overview'
   | 'archer'
+  | 'archerAim'
   | 'enemyHit'
   | 'cavalryThreat'
   | 'spear'
+  | 'ability'
   | 'reset';
 
 export type TutorialHudMask = HudVisibilityMask & {
@@ -87,6 +89,7 @@ const STAGE_CAMERA_CUE: Partial<Record<TutorialState, TutorialCameraCue>> = {
   firstShot: 'archer',
   tactics: 'cavalryThreat',
   army: 'reset',
+  ability: 'ability',
 };
 
 const RPS_BADGES: readonly { strongIcon: string; weakIcon: string; rowIndex: number }[] = [
@@ -99,7 +102,7 @@ const RPS_BADGES: readonly { strongIcon: string; weakIcon: string; rowIndex: num
  * Чистый автомат интерактивного обучения (без DOM) — легко тестируется в Node/Vitest.
  */
 export class TutorialFlow {
-  state: TutorialState = 'intro';
+  state: TutorialState;
   nudgeActive = false;
   cameraChecks = { pan: false, zoom: false, reset: false };
   firstShotChecks = { archerSelected: false, attacked: false };
@@ -110,6 +113,10 @@ export class TutorialFlow {
   private freedomElapsed = 0;
   private pendingCameraGlides: TutorialCameraCue[] = [];
   private pendingUranFlash = false;
+
+  constructor(initialStage: TutorialStage = 'intro') {
+    this.state = initialStage;
+  }
 
   get active(): boolean {
     return this.state !== 'done';
@@ -129,6 +136,14 @@ export class TutorialFlow {
   /** Псевдоним обратной совместимости для freezeCombat. */
   get shouldPauseBattle(): boolean {
     return this.freezeCombat;
+  }
+
+  /** Скорость течения боя во время обучения: 0 (стоп), 0.22 (слоу-мо), 1 (полная скорость). */
+  get battleTimeScale(): number {
+    if (this.state === 'intro' || this.state === 'camera') return 0;
+    if (this.state === 'firstShot') return this.showingVolley ? 1 : 0.22;
+    if (this.state === 'tactics' || this.state === 'army' || this.state === 'ability') return 0.22;
+    return 1;
   }
 
   /** Прогресс ожидания залпа лучников на этапе 3 (0..1). */
@@ -193,9 +208,11 @@ export class TutorialFlow {
     if (this.state === 'firstShot') {
       if (this.showingVolley) return false;
       if (kinds.includes('archer')) {
-        const changed = !this.firstShotChecks.archerSelected || this.nudgeActive;
+        const wasSelected = this.firstShotChecks.archerSelected;
+        const changed = !wasSelected || this.nudgeActive;
         this.firstShotChecks.archerSelected = true;
         this.nudgeActive = false;
+        if (!wasSelected) this.enqueueGlide('archerAim');
         return changed;
       }
       const changed = !this.nudgeActive;
@@ -585,6 +602,7 @@ export function computeTutorialMarkers(
 }
 
 export interface TutorialDeps {
+  initialStage?: TutorialStage;
   onMaskChange(mask: TutorialHudMask): void;
   onBattlePauseHint(shouldPause: boolean): void;
   onCameraFocus?(kind: 'center' | 'archer' | 'spear' | 'reset'): void;
@@ -599,6 +617,7 @@ export interface TutorialDeps {
 export interface TutorialView {
   el: HTMLElement;
   readonly active: boolean;
+  readonly battleTimeScale: number;
   notifySelect(kinds: readonly SquadKind[], source?: 'card' | 'all' | 'world'): void;
   notifyWing(): void;
   notifyOrder(kind: 'move' | 'attack'): void;
@@ -730,9 +749,416 @@ function buildRpsStrip(): HTMLElement {
   );
 }
 
+const RIGHT_CLICK_MOUSE_SVG = `<svg viewBox="0 0 92 132" width="92" height="132" aria-hidden="true">
+  <defs>
+    <linearGradient id="tutMouseBody" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#222a36"/>
+      <stop offset="100%" stop-color="#0e131b"/>
+    </linearGradient>
+    <linearGradient id="tutRmbGlow" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffe194"/>
+      <stop offset="45%" stop-color="#ef6c48"/>
+      <stop offset="100%" stop-color="#c63226"/>
+    </linearGradient>
+    <filter id="tutRmbBlur" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="4" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect x="14" y="10" width="64" height="110" rx="32" fill="url(#tutMouseBody)" stroke="rgba(240,224,186,0.72)" stroke-width="2.5"/>
+  <path class="tut-mouse-rmb-fill" d="M46 11.5 L46 57 L76.5 57 L76.5 42 A30.5 30.5 0 0 0 46 11.5 Z" fill="url(#tutRmbGlow)" filter="url(#tutRmbBlur)"/>
+  <line x1="46" y1="11.5" x2="46" y2="57" stroke="rgba(240,224,186,0.6)" stroke-width="2"/>
+  <line x1="15.5" y1="57" x2="76.5" y2="57" stroke="rgba(240,224,186,0.55)" stroke-width="2"/>
+  <rect x="42" y="25" width="8" height="20" rx="4" fill="#18202b" stroke="rgba(240,224,186,0.78)" stroke-width="1.8"/>
+  <path class="tut-mouse-rmb-arc" d="M64 20 Q74 14 79 25" fill="none" stroke="#ffd87d" stroke-width="2.6" stroke-linecap="round"/>
+  <path class="tut-mouse-rmb-arc delay" d="M68 12 Q84 4 87 22" fill="none" stroke="#ff7c54" stroke-width="2" stroke-linecap="round"/>
+</svg>`;
+
+const RIGHT_CLICK_MOVE_MOUSE_SVG = `<svg viewBox="0 0 92 132" width="92" height="132" aria-hidden="true">
+  <defs>
+    <linearGradient id="tutMouseBodyMove" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#222a36"/>
+      <stop offset="100%" stop-color="#0e131b"/>
+    </linearGradient>
+    <linearGradient id="tutMoveGlow" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#eaffc9"/>
+      <stop offset="48%" stop-color="#7ec45c"/>
+      <stop offset="100%" stop-color="#3c8744"/>
+    </linearGradient>
+    <filter id="tutMoveBlur" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="4" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect x="14" y="10" width="64" height="110" rx="32" fill="url(#tutMouseBodyMove)" stroke="rgba(218,242,196,0.72)" stroke-width="2.5"/>
+  <path class="tut-mouse-rmb-fill" d="M46 11.5 L46 57 L76.5 57 L76.5 42 A30.5 30.5 0 0 0 46 11.5 Z" fill="url(#tutMoveGlow)" filter="url(#tutMoveBlur)"/>
+  <line x1="46" y1="11.5" x2="46" y2="57" stroke="rgba(226,244,210,0.6)" stroke-width="2"/>
+  <line x1="15.5" y1="57" x2="76.5" y2="57" stroke="rgba(226,244,210,0.55)" stroke-width="2"/>
+  <rect x="42" y="25" width="8" height="20" rx="4" fill="#18202b" stroke="rgba(226,244,210,0.78)" stroke-width="1.8"/>
+  <path class="tut-mouse-rmb-arc" d="M64 20 Q74 14 79 25" fill="none" stroke="#c8f29e" stroke-width="2.6" stroke-linecap="round"/>
+  <path class="tut-mouse-rmb-arc delay" d="M68 12 Q84 4 87 22" fill="none" stroke="#7ec45c" stroke-width="2" stroke-linecap="round"/>
+</svg>`;
+
+const LEFT_CLICK_MOUSE_SVG = `<svg viewBox="0 0 92 132" width="92" height="132" aria-hidden="true">
+  <defs>
+    <linearGradient id="tutMouseBodyLmb" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#222a36"/>
+      <stop offset="100%" stop-color="#0e131b"/>
+    </linearGradient>
+    <linearGradient id="tutLmbGlow" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fff4c4"/>
+      <stop offset="48%" stop-color="#f2bd4e"/>
+      <stop offset="100%" stop-color="#b57a1c"/>
+    </linearGradient>
+    <filter id="tutLmbBlur" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="4" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect x="14" y="10" width="64" height="110" rx="32" fill="url(#tutMouseBodyLmb)" stroke="rgba(240,224,186,0.72)" stroke-width="2.5"/>
+  <path class="tut-mouse-rmb-fill" d="M46 11.5 L46 57 L15.5 57 L15.5 42 A30.5 30.5 0 0 1 46 11.5 Z" fill="url(#tutLmbGlow)" filter="url(#tutLmbBlur)"/>
+  <line x1="46" y1="11.5" x2="46" y2="57" stroke="rgba(240,224,186,0.6)" stroke-width="2"/>
+  <line x1="15.5" y1="57" x2="76.5" y2="57" stroke="rgba(240,224,186,0.55)" stroke-width="2"/>
+  <rect x="42" y="25" width="8" height="20" rx="4" fill="#18202b" stroke="rgba(240,224,186,0.78)" stroke-width="1.8"/>
+  <path class="tut-mouse-rmb-arc" d="M28 20 Q18 14 13 25" fill="none" stroke="#ffe194" stroke-width="2.6" stroke-linecap="round"/>
+  <path class="tut-mouse-rmb-arc delay" d="M24 12 Q8 4 5 22" fill="none" stroke="#f2bd4e" stroke-width="2" stroke-linecap="round"/>
+</svg>`;
+
+const SCROLL_MOUSE_SVG = `<svg viewBox="0 0 92 132" width="92" height="132" aria-hidden="true">
+  <defs>
+    <linearGradient id="tutMouseBodyScroll" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#222a36"/>
+      <stop offset="100%" stop-color="#0e131b"/>
+    </linearGradient>
+    <linearGradient id="tutWheelGlow" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fff4c4"/>
+      <stop offset="50%" stop-color="#f2bd4e"/>
+      <stop offset="100%" stop-color="#b57a1c"/>
+    </linearGradient>
+  </defs>
+  <rect x="14" y="10" width="64" height="110" rx="32" fill="url(#tutMouseBodyScroll)" stroke="rgba(240,224,186,0.72)" stroke-width="2.5"/>
+  <line x1="46" y1="11.5" x2="46" y2="57" stroke="rgba(240,224,186,0.45)" stroke-width="2"/>
+  <line x1="15.5" y1="57" x2="76.5" y2="57" stroke="rgba(240,224,186,0.45)" stroke-width="2"/>
+  <rect class="tut-mouse-wheel" x="40" y="21" width="12" height="26" rx="6" fill="url(#tutWheelGlow)" stroke="#fff3cf" stroke-width="1.8"/>
+  <path class="tut-wheel-arrow up" d="M39 14 L46 6 L53 14" fill="none" stroke="#ffd87d" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path class="tut-wheel-arrow down" d="M39 54 L46 62 L53 54" fill="none" stroke="#ffd87d" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>`;
+
+function buildBigDots(doneFlags: readonly boolean[]): HTMLElement {
+  return h(
+    'div',
+    { class: 'tut-big-dots', 'aria-hidden': 'true' },
+    ...doneFlags.map((done, i) => {
+      const active = !done && doneFlags.slice(0, i).every(Boolean);
+      return h('span', { class: `tut-big-dot${done ? ' done' : ''}${active ? ' active' : ''}` });
+    }),
+  );
+}
+
+function buildBigKey(
+  label: string,
+  pillText: string,
+  stepId: string,
+  opts: {
+    extraKeyClass?: string;
+    dots?: readonly boolean[];
+    onClick?: () => void;
+  } = {},
+): HTMLElement {
+  const keyCls = `tut-big-key${opts.extraKeyClass ? ` ${opts.extraKeyClass}` : ''}`;
+  const keyNode = opts.onClick
+    ? h(
+        'button',
+        {
+          class: `${keyCls} is-clickable tut-btn-primary`,
+          type: 'button',
+          on: {
+            click: (e) => {
+              e.stopPropagation();
+              opts.onClick?.();
+            },
+          },
+        },
+        h('span', { class: 'tut-big-key-cap', text: label }),
+      )
+    : h(
+        'div',
+        { class: keyCls, 'aria-hidden': 'true' },
+        h('span', { class: 'tut-big-key-cap', text: label }),
+      );
+
+  return h(
+    'div',
+    {
+      class: `tut-big-prompt is-key${opts.onClick ? ' is-interactive' : ''}`,
+      'aria-live': 'polite',
+      'data-cinema-step': stepId,
+    },
+    h('div', { class: `tut-big-key-stage${opts.extraKeyClass ? ` ${opts.extraKeyClass}` : ''}` },
+      h('span', { class: 'tut-big-ring', 'aria-hidden': 'true' }),
+      h('span', { class: 'tut-big-ring ring-2', 'aria-hidden': 'true' }),
+      keyNode,
+    ),
+    h('div', { class: 'tut-big-pill', text: pillText }),
+    opts.dots ? buildBigDots(opts.dots) : null,
+  );
+}
+
+function buildBigMouse(
+  svg: string,
+  pillText: string,
+  stepId: string,
+  variant: 'rmb' | 'move' | 'lmb' | 'scroll',
+  opts: { subHint?: string; dots?: readonly boolean[] } = {},
+): HTMLElement {
+  const mouseArt = h('div', { class: `tut-big-mouse-art is-${variant}`, 'aria-hidden': 'true' });
+  mouseArt.innerHTML = svg;
+  return h(
+    'div',
+    { class: `tut-big-prompt is-mouse is-${variant}`, 'aria-live': 'polite', 'data-cinema-step': stepId },
+    h('div', { class: `tut-big-mouse is-${variant}` },
+      h('span', { class: `tut-big-ring ${variant}`, 'aria-hidden': 'true' }),
+      h('span', { class: `tut-big-ring ${variant} ring-2`, 'aria-hidden': 'true' }),
+      mouseArt,
+    ),
+    h('div', { class: `tut-big-pill ${variant}`, text: pillText }),
+    opts.subHint ? h('div', { class: 'tut-big-subhint', text: opts.subHint }) : null,
+    opts.dots ? buildBigDots(opts.dots) : null,
+  );
+}
+
+function buildBigArrows(pillText: string, dots: readonly boolean[]): HTMLElement {
+  const key = (dir: string, cls: string) =>
+    h('span', { class: `tut-arrow-key ${cls}`, 'aria-hidden': 'true', text: dir });
+  return h(
+    'div',
+    { class: 'tut-big-prompt is-arrows', 'aria-live': 'polite', 'data-cinema-step': 'arrows' },
+    h('div', { class: 'tut-big-arrows' },
+      h('span', { class: 'tut-big-ring arrows', 'aria-hidden': 'true' }),
+      h('div', { class: 'tut-arrow-row top' }, key('↑', 'dir-up')),
+      h('div', { class: 'tut-arrow-row bottom' },
+        key('←', 'dir-left'),
+        key('↓', 'dir-down'),
+        key('→', 'dir-right'),
+      ),
+    ),
+    h('div', { class: 'tut-big-pill', text: pillText }),
+    buildBigDots(dots),
+  );
+}
+
+function buildBigAbility(pillText: string): HTMLElement {
+  return h(
+    'div',
+    { class: 'tut-big-prompt is-ability', 'aria-live': 'polite', 'data-cinema-step': 'uran' },
+    h('div', { class: 'tut-big-ability-wrap' },
+      h('div', { class: 'tut-big-ability-stage' },
+        h('span', { class: 'tut-big-ring ability', 'aria-hidden': 'true' }),
+        h('span', { class: 'tut-big-ring ability ring-2', 'aria-hidden': 'true' }),
+        h('div', { class: 'tut-big-ability' },
+          h('img', {
+            src: ABILITY_ART.uran,
+            alt: pillText,
+            draggable: 'false',
+            decoding: 'async',
+          }),
+        ),
+      ),
+      h('span', { class: 'tut-big-ability-arrow', 'aria-hidden': 'true', text: '➜' }),
+    ),
+    h('div', { class: 'tut-big-pill', text: pillText }),
+  );
+}
+
+function renderCinemaStage(
+  stage: TutorialStage,
+  flow: TutorialFlow,
+  isStageChange: boolean,
+  onSkip: () => void,
+  onAdvance: () => void,
+): { nodes: HTMLElement[]; freedomBarEl: HTMLElement | null } {
+  const idx = flow.stageIndex;
+  const total = TUTORIAL_STAGES.length;
+  const vignette = h('div', { class: 'tut-cinema-vignette', 'aria-hidden': 'true' });
+
+  const pips = h(
+    'div',
+    { class: 'tut-cinema-pips', 'aria-hidden': 'true' },
+    ...TUTORIAL_STAGES.map((_, i) => {
+      const step = i + 1;
+      const cls = step < idx ? 'tut-pip done' : step === idx ? 'tut-pip current' : 'tut-pip';
+      return h('span', { class: cls });
+    }),
+  );
+
+  const nextTopBtn = stage === 'camera'
+    ? h('button', {
+        class: 'tut-btn-skip tut-cinema-next tut-btn-primary',
+        type: 'button',
+        text: t(TUTORIAL.next),
+        on: {
+          click: (e) => {
+            e.stopPropagation();
+            onAdvance();
+            nextTopBtn?.blur();
+          },
+        },
+      })
+    : null;
+
+  const skipBtn = h('button', {
+    class: 'tut-btn-skip tut-cinema-skip',
+    type: 'button',
+    text: t(TUTORIAL.skip),
+    on: {
+      click: (e) => {
+        e.stopPropagation();
+        onSkip();
+        skipBtn.blur();
+      },
+    },
+  });
+
+  const top = h(
+    'div',
+    { class: 'tut-cinema-top' },
+    h('span', { class: 'tut-cinema-step', text: `${idx}/${total}` }),
+    pips,
+    nextTopBtn,
+    skipBtn,
+  );
+
+  let bigPrompt: HTMLElement | null = null;
+  let captionText = '';
+  let subExtra: HTMLElement | null = null;
+  let freedomBarEl: HTMLElement | null = null;
+  let freedomBtn: HTMLButtonElement | null = null;
+
+  switch (stage) {
+    case 'intro':
+      captionText = t(TUTORIAL.cinema.introCaption);
+      bigPrompt = buildBigKey('ENTER ↵', t(TUTORIAL.cinema.startBtn), 'enter', {
+        extraKeyClass: 'wide',
+        onClick: onAdvance,
+      });
+      break;
+    case 'camera': {
+      const dots = [flow.cameraChecks.pan, flow.cameraChecks.zoom];
+      if (!flow.cameraChecks.pan) {
+        captionText = t(TUTORIAL.cinema.camPan);
+        bigPrompt = buildBigArrows(t(TUTORIAL.cinema.camPanPill), dots);
+      } else {
+        captionText = t(TUTORIAL.cinema.camZoom);
+        bigPrompt = buildBigMouse(SCROLL_MOUSE_SVG, t(TUTORIAL.cinema.camZoomPill), 'scroll', 'scroll', { dots });
+      }
+      break;
+    }
+    case 'firstShot':
+      if (flow.showingVolley) {
+        captionText = t(TUTORIAL.cinema.volleyHit);
+        bigPrompt = h(
+          'div',
+          { class: 'tut-big-prompt is-success', 'aria-live': 'polite', 'data-cinema-step': 'volley' },
+          h('div', { class: 'tut-big-success' },
+            h('span', { class: 'tut-big-check', 'aria-hidden': 'true', text: '✓' }),
+            h('span', { class: 'tut-big-success-text', text: t(TUTORIAL.cinema.volleyHit) }),
+          ),
+        );
+      } else if (!flow.firstShotChecks.archerSelected) {
+        captionText = t(TUTORIAL.cinema.selectArchers);
+        bigPrompt = buildBigKey('3', t(TUTORIAL.cinema.pressKey), 'key3');
+      } else {
+        captionText = t(TUTORIAL.cinema.attackEnemy);
+        bigPrompt = buildBigMouse(RIGHT_CLICK_MOUSE_SVG, t(TUTORIAL.cinema.rightClick), 'rmb', 'rmb', {
+          subHint: t(TUTORIAL.cinema.zoomHint),
+        });
+      }
+      break;
+    case 'tactics':
+      subExtra = h('div', { class: 'tut-cinema-rps' }, buildRpsStrip());
+      if (!flow.tacticsChecks.spearSelected) {
+        captionText = t(TUTORIAL.cinema.selectSpears);
+        bigPrompt = buildBigKey('2', t(TUTORIAL.cinema.pressKey), 'key2');
+      } else {
+        captionText = t(TUTORIAL.cinema.moveSpears);
+        bigPrompt = buildBigMouse(RIGHT_CLICK_MOVE_MOUSE_SVG, t(TUTORIAL.cinema.rightClick), 'moveRmb', 'move');
+      }
+      break;
+    case 'army': {
+      const dots = [flow.armyChecks.selectAll, flow.armyChecks.wing, flow.armyChecks.paused];
+      if (!flow.armyChecks.selectAll) {
+        captionText = t(TUTORIAL.cinema.selectAll);
+        bigPrompt = buildBigKey('A', t(TUTORIAL.cinema.pressKey), 'keyA', { dots });
+      } else if (!flow.armyChecks.wing) {
+        captionText = t(TUTORIAL.cinema.selectWing);
+        bigPrompt = buildBigMouse(LEFT_CLICK_MOUSE_SVG, t(TUTORIAL.cinema.wingPill), 'wingLmb', 'lmb', {
+          subHint: t(TUTORIAL.cinema.leftClick),
+          dots,
+        });
+      } else {
+        captionText = t(TUTORIAL.cinema.pauseCaption);
+        bigPrompt = buildBigKey(t(TUTORIAL.cinema.spaceKey), t(TUTORIAL.cinema.pausePill), 'space', {
+          extraKeyClass: 'spacebar',
+          dots,
+        });
+      }
+      break;
+    }
+    case 'ability':
+      captionText = t(TUTORIAL.cinema.uranCaption);
+      bigPrompt = buildBigAbility(t(TUTORIAL.cinema.uranPill));
+      break;
+    case 'freedom': {
+      captionText = t(TUTORIAL.cinema.freedomCaption);
+      freedomBarEl = h('i', { class: 'tut-freedom-bar' });
+      freedomBarEl.style.transform = `scaleX(${1 - flow.freedomProgress})`;
+      freedomBtn = h('button', {
+        class: 'tut-btn-primary tut-cinema-done-btn',
+        type: 'button',
+        text: t(TUTORIAL.doneBtn),
+        on: {
+          click: (e) => {
+            e.stopPropagation();
+            onAdvance();
+            freedomBtn?.blur();
+          },
+        },
+      });
+      subExtra = h('div', { class: 'tut-cinema-freedom-track', 'aria-hidden': 'true' }, freedomBarEl);
+      break;
+    }
+  }
+
+  const subBar = h(
+    'div',
+    { class: `tut-cinema-sub${stage === 'freedom' ? ' is-freedom' : ''}${isStageChange ? ' enter' : ''}` },
+    h('div', { class: 'tut-cinema-avatar' },
+      h('img', {
+        src: KHAN_ART.kerey,
+        alt: t(TUTORIAL.mentorName),
+        draggable: 'false',
+        decoding: 'async',
+      }),
+    ),
+    h('span', { class: 'tut-cinema-caption', text: captionText }),
+    freedomBtn,
+  );
+
+  const subStack = h(
+    'div',
+    { class: 'tut-cinema-sub-stack', 'data-stage': stage },
+    subBar,
+    subExtra,
+  );
+
+  const nodes: HTMLElement[] = [vignette, top, subStack];
+  if (bigPrompt) nodes.push(bigPrompt);
+  return { nodes, freedomBarEl };
+}
+
 /** DOM-представление интерактивного обучения: компактная полоска ментора + 3D-маркеры на поле боя. */
 export function createTutorial(deps: TutorialDeps): TutorialView {
-  const flow = new TutorialFlow();
+  const flow = new TutorialFlow(deps.initialStage ?? 'intro');
   const el = h('div', { class: 'tutorial' });
   const worldLayer = h('div', { class: 'tut-world-layer', 'aria-hidden': 'true' });
   const markers = new Map<TutorialMarkerId, MarkerNode>();
@@ -863,7 +1289,7 @@ export function createTutorial(deps: TutorialDeps): TutorialView {
     if (flow.state === prevState) return;
     deps.onBattlePauseHint(flow.freezeCombat);
     const focus = STAGE_FOCUS[flow.state];
-    if (focus) deps.onCameraFocus?.(focus);
+    if (focus && !deps.onCameraGlide) deps.onCameraFocus?.(focus);
     if (flow.state !== 'done') {
       deps.onSpeak?.(flow.state);
     } else {
@@ -889,148 +1315,15 @@ export function createTutorial(deps: TutorialDeps): TutorialView {
     renderedState = stage;
     el.hidden = false;
 
-    const text = TUTORIAL.stages[stage];
-    const idx = flow.stageIndex;
-    const total = TUTORIAL_STAGES.length;
-
-    const portrait = h(
-      'div',
-      { class: 'tut-portrait' },
-      h('img', {
-        src: KHAN_ART.kerey,
-        alt: t(TUTORIAL.mentorName),
-        draggable: 'false',
-        decoding: 'async',
-      }),
+    const cinema = renderCinemaStage(
+      stage,
+      flow,
+      isStageChange,
+      () => applyEvent(() => flow.skip()),
+      () => applyEvent(() => flow.advance()),
     );
-
-    const pips = h(
-      'div',
-      { class: 'tut-pips', 'aria-hidden': 'true' },
-      ...TUTORIAL_STAGES.map((_, i) => {
-        const step = i + 1;
-        const cls = step < idx ? 'tut-pip done' : step === idx ? 'tut-pip current' : 'tut-pip';
-        return h('span', { class: cls });
-      }),
-    );
-
-    const skipBtn = h('button', {
-      class: 'tut-btn-skip',
-      type: 'button',
-      text: t(TUTORIAL.skip),
-      on: {
-        click: (e) => {
-          e.stopPropagation();
-          applyEvent(() => flow.skip());
-          skipBtn.blur();
-        },
-      },
-    });
-
-    const head = h(
-      'div',
-      { class: 'tut-head' },
-      portrait,
-      h(
-        'div',
-        { class: 'tut-meta' },
-        h('div', { class: 'tut-meta-top' },
-          h('div', { class: 'tut-badge', text: `${idx}/${total} · ${t(TUTORIAL.mentorName)}` }),
-          skipBtn,
-        ),
-        h('div', { class: 'tut-title', text: t(text.title) }),
-        pips,
-      ),
-    );
-
-    const taskBox = h(
-      'div',
-      { class: 'tut-task-row' },
-      h('div', { class: 'tut-task', text: t(text.task) }),
-      stageKeycaps(stage, flow),
-    );
-
-    let extra: HTMLElement | null = null;
-    if (stage === 'camera') {
-      extra = h(
-        'ul',
-        { class: 'tut-checks' },
-        checkItem(t(TUTORIAL.cameraChecks.pan), flow.cameraChecks.pan, !flow.cameraChecks.pan),
-        checkItem(t(TUTORIAL.cameraChecks.zoom), flow.cameraChecks.zoom, flow.cameraChecks.pan && !flow.cameraChecks.zoom),
-        checkItem(t(TUTORIAL.cameraChecks.reset), flow.cameraChecks.reset, flow.cameraChecks.pan && flow.cameraChecks.zoom && !flow.cameraChecks.reset),
-      );
-    } else if (stage === 'army') {
-      const needAll = !flow.armyChecks.selectAll;
-      const needWing = flow.armyChecks.selectAll && !flow.armyChecks.wing;
-      const needPause = flow.armyChecks.selectAll && flow.armyChecks.wing && !flow.armyChecks.paused;
-      extra = h(
-        'ul',
-        { class: 'tut-checks' },
-        checkItem(t(TUTORIAL.armyChecks.selectAll), flow.armyChecks.selectAll, needAll),
-        checkItem(t(TUTORIAL.armyChecks.wing), flow.armyChecks.wing, needWing),
-        checkItem(t(TUTORIAL.armyChecks.pause), flow.armyChecks.paused, needPause),
-      );
-    } else if (stage === 'tactics') {
-      extra = buildRpsStrip();
-    }
-
-    const nudge = flow.nudgeActive ? h('div', { class: 'tut-nudge', role: 'status', text: t(text.nudge) }) : null;
-
-    let primaryBtn: HTMLButtonElement | null = null;
-    if (stage === 'intro' || stage === 'camera') {
-      primaryBtn = h('button', {
-        class: 'tut-btn-primary',
-        type: 'button',
-        text: t(TUTORIAL.next),
-        on: {
-          click: (e) => {
-            e.stopPropagation();
-            applyEvent(() => flow.advance());
-            primaryBtn?.blur();
-          },
-        },
-      });
-    } else if (stage === 'freedom') {
-      primaryBtn = h('button', {
-        class: 'tut-btn-primary',
-        type: 'button',
-        text: t(TUTORIAL.doneBtn),
-        on: {
-          click: (e) => {
-            e.stopPropagation();
-            applyEvent(() => flow.advance());
-            primaryBtn?.blur();
-          },
-        },
-      });
-    }
-
-    const actions = primaryBtn ? h('div', { class: 'tut-actions' }, primaryBtn) : null;
-
-    let freedomTrack: HTMLElement | null = null;
-    if (stage === 'freedom') {
-      freedomBarEl = h('i', { class: 'tut-freedom-bar' });
-      freedomBarEl.style.transform = `scaleX(${1 - flow.freedomProgress})`;
-      freedomTrack = h('div', { class: 'tut-freedom-track', 'aria-hidden': 'true' }, freedomBarEl);
-    }
-
-    const card = h(
-      'aside',
-      {
-        class: `tut-card${isStageChange ? ' enter' : ''}${stage === 'freedom' ? ' freedom' : ''}${flow.showingVolley ? ' volley' : ''}`,
-        'aria-live': 'polite',
-        'data-stage': stage,
-      },
-      head,
-      h('p', { class: 'tut-speech', text: t(text.speech) }),
-      taskBox,
-      extra,
-      nudge,
-      actions,
-      freedomTrack,
-    );
-
-    el.replaceChildren(card);
+    freedomBarEl = cinema.freedomBarEl;
+    el.replaceChildren(...cinema.nodes);
   }
 
   function applyEvent(fn: () => boolean): void {
@@ -1072,9 +1365,13 @@ export function createTutorial(deps: TutorialDeps): TutorialView {
   flushSideEffects();
   deps.onMaskChange(flow.hudMask());
   deps.onBattlePauseHint(flow.freezeCombat);
-  deps.onCameraFocus?.('center');
-  deps.onCameraGlide?.('introSweep');
-  deps.onSpeak?.('intro');
+  const initialCue = STAGE_CAMERA_CUE[flow.state] ?? 'introSweep';
+  if (deps.onCameraGlide) {
+    deps.onCameraGlide(initialCue);
+  } else {
+    deps.onCameraFocus?.(STAGE_FOCUS[flow.state] ?? 'center');
+  }
+  deps.onSpeak?.(flow.state);
   render();
   updateWorldMarkers();
 
@@ -1082,6 +1379,9 @@ export function createTutorial(deps: TutorialDeps): TutorialView {
     el,
     get active() {
       return !destroyed && flow.active;
+    },
+    get battleTimeScale() {
+      return destroyed ? 1 : flow.battleTimeScale;
     },
     notifySelect(kinds, source) {
       applyEvent(() => flow.notifySelect(kinds, source));

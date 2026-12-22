@@ -814,8 +814,14 @@ body {
 }
 .hud-pause-btn[data-tut-ptr]::after {
   bottom: auto;
-  top: calc(100% + 12px);
-  animation-name: tutPtrBounceDown;
+  top: 50%;
+  left: calc(100% + 14px);
+  transform: translateY(-50%);
+  animation-name: tutPtrBounceLeft;
+}
+@keyframes tutPtrBounceLeft {
+  0%, 100% { transform: translateY(-50%) translateX(0); }
+  50% { transform: translateY(-50%) translateX(6px); }
 }
 .ability[data-tut-ptr]::after {
   bottom: auto;
