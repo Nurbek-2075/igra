@@ -5,11 +5,14 @@ import { CAMP, heightAt, KHAN_HILL } from './height';
 /** Вид, с которого начинается игра в сцене: пролёт приходит точно в него. */
 export const START_VIEW: Record<SceneId, CameraView> = {
   '1.1': { x: 0, z: 8, distance: 74, yaw: 0 },
-  '1.2': { x: -118, z: 6, distance: 66, yaw: -0.35 },
+  // Последняя повозка стартует при x = −165: сдвиг влево, чтобы она не обрезалась краем экрана.
+  '1.2': { x: -126, z: 6, distance: 66, yaw: -0.35 },
   '2.1': { x: CAMP.x, z: CAMP.z + 38, distance: 80, yaw: 0.08 },
-  '2.2': { x: 0, z: 10, distance: 74, yaw: 0 },
-  '2.3': { x: KHAN_HILL.x, z: KHAN_HILL.z + 18, distance: 58, yaw: 0.3 },
-  '2.4': { x: 0, z: 14, distance: 84, yaw: 0 },
+  // 2.2 и 2.4: свои отряды стоят в линию через 22 м (до 8 отрядов, 154 м) — камера видит весь строй на 16:9.
+  '2.2': { x: 0, z: 10, distance: 96, yaw: 0 },
+  // Прямо на холм: ханы в центре, юрты аула не лезут в передний план.
+  '2.3': { x: KHAN_HILL.x, z: KHAN_HILL.z + 8, distance: 50, yaw: 0 },
+  '2.4': { x: 0, z: 14, distance: 160, yaw: 0 },
   '2.5': { x: CAMP.x, z: CAMP.z + 16, distance: 34, yaw: 0.25 },
 };
 

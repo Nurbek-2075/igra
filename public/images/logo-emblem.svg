@@ -1,0 +1,133 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="Ұлы Көш: 1465">
+  <defs>
+    <linearGradient id="goldMain" x1="15%" y1="0%" x2="85%" y2="100%">
+      <stop offset="0%" stop-color="#fff0c0"/>
+      <stop offset="28%" stop-color="#e3b85d"/>
+      <stop offset="62%" stop-color="#b9832c"/>
+      <stop offset="100%" stop-color="#6e4a12"/>
+    </linearGradient>
+    <linearGradient id="goldRim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffe7a8"/>
+      <stop offset="50%" stop-color="#c9933a"/>
+      <stop offset="100%" stop-color="#7c5416"/>
+    </linearGradient>
+    <linearGradient id="goldDark" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#b3802f"/>
+      <stop offset="100%" stop-color="#4e330c"/>
+    </linearGradient>
+    <linearGradient id="turqGem" x1="15%" y1="0%" x2="85%" y2="100%">
+      <stop offset="0%" stop-color="#78dce9"/>
+      <stop offset="45%" stop-color="#2e96b0"/>
+      <stop offset="100%" stop-color="#144c5e"/>
+    </linearGradient>
+    <radialGradient id="medallionBg" cx="45%" cy="35%" r="65%">
+      <stop offset="0%" stop-color="#241b12" stop-opacity="0.92"/>
+      <stop offset="70%" stop-color="#100c08" stop-opacity="0.96"/>
+      <stop offset="100%" stop-color="#070504" stop-opacity="0.98"/>
+    </radialGradient>
+    <filter id="goldGlow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#000000" flood-opacity="0.65"/>
+    </filter>
+    <!-- Одна сторона крыльев с завитком қошқар мүйіз (правая сторона — зеркало) -->
+    <g id="wingSide">
+      <!-- Верхнее крыло степного орла -->
+      <path d="M56 122 C36 112 19 94 12 72 C24 80 35 86 48 89 C32 82 22 69 17 55 C31 64 46 72 62 76 C50 67 42 56 38 45 C50 54 62 63 72 72 C64 87 58 104 56 122 Z"
+            fill="url(#goldMain)" stroke="#4c3109" stroke-width="0.9" stroke-linejoin="round"/>
+      <!-- Нижнее перо / завиток рога -->
+      <path d="M58 134 C41 134 25 128 15 117 C27 120 39 121 51 119 C38 116 27 109 20 99 C33 105 46 108 58 108 Z"
+            fill="url(#goldDark)" stroke="#3f2807" stroke-width="0.8" stroke-linejoin="round"/>
+      <!-- Казахский завиток қошқар мүйіз поверх основания -->
+      <path d="M62 118 C48 115 39 105 41 94 C43 84 52 80 59 85 C63 89 62 95 57 97 C53 98 50 95 51 91"
+            fill="none" stroke="url(#goldRim)" stroke-width="3.6" stroke-linecap="round"/>
+      <path d="M66 142 C53 147 45 157 49 167 C52 175 61 177 67 171 C70 168 69 162 64 161"
+            fill="none" stroke="url(#goldRim)" stroke-width="3.2" stroke-linecap="round"/>
+    </g>
+    <g id="spearTip">
+      <line x1="120" y1="120" x2="120" y2="26" stroke="url(#goldDark)" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M120 8 L127 28 L120 36 L113 28 Z" fill="url(#goldMain)" stroke="#4c3109" stroke-width="0.9" stroke-linejoin="round"/>
+      <path d="M120 12 L123 26 L120 32 Z" fill="#fff3c9" opacity="0.48"/>
+    </g>
+  </defs>
+
+  <g filter="url(#goldGlow)">
+    <!-- Перекрестие степных копий за гербом -->
+    <g transform="rotate(36 120 120)">
+      <use href="#spearTip"/>
+      <line x1="120" y1="120" x2="120" y2="210" stroke="url(#goldDark)" stroke-width="2.6" stroke-linecap="round"/>
+    </g>
+    <g transform="rotate(-36 120 120)">
+      <use href="#spearTip"/>
+      <line x1="120" y1="120" x2="120" y2="210" stroke="url(#goldDark)" stroke-width="2.6" stroke-linecap="round"/>
+    </g>
+
+    <!-- Симметричные крылья и орнамент қошқар мүйіз -->
+    <use href="#wingSide"/>
+    <g transform="translate(240 0) scale(-1 1)">
+      <use href="#wingSide"/>
+    </g>
+
+    <!-- Тонкие солнечные лучи позади медальона -->
+    <g opacity="0.52" stroke="url(#goldRim)" stroke-width="1.6" stroke-linecap="round">
+      <line x1="120" y1="24" x2="120" y2="38"/>
+      <line x1="120" y1="202" x2="120" y2="216"/>
+      <line x1="72" y1="37" x2="79" y2="49"/>
+      <line x1="168" y1="37" x2="161" y2="49"/>
+      <line x1="72" y1="203" x2="79" y2="191"/>
+      <line x1="168" y1="203" x2="161" y2="191"/>
+    </g>
+
+    <!-- Тёмный эмалевый медальон -->
+    <circle cx="120" cy="120" r="68" fill="url(#medallionBg)"/>
+
+    <!-- Внешний кованый обод -->
+    <circle cx="120" cy="120" r="68" fill="none" stroke="url(#goldMain)" stroke-width="5.5"/>
+    <circle cx="120" cy="120" r="61" fill="none" stroke="url(#goldRim)" stroke-width="1.3" opacity="0.82"/>
+    <circle cx="120" cy="120" r="72" fill="none" stroke="#4a2f08" stroke-width="1" opacity="0.75"/>
+
+    <!-- Заклёпки по кругу -->
+    <g fill="#ffe8aa" opacity="0.88">
+      <circle cx="120" cy="52" r="2"/>
+      <circle cx="120" cy="188" r="2"/>
+      <circle cx="52" cy="120" r="2"/>
+      <circle cx="188" cy="120" r="2"/>
+      <circle cx="71.9" cy="71.9" r="1.7"/>
+      <circle cx="168.1" cy="71.9" r="1.7"/>
+      <circle cx="71.9" cy="168.1" r="1.7"/>
+      <circle cx="168.1" cy="168.1" r="1.7"/>
+    </g>
+
+    <!-- Каноничный шаңырақ в центре -->
+    <g>
+      <circle cx="120" cy="120" r="46" fill="none" stroke="url(#goldMain)" stroke-width="5.2"/>
+      <circle cx="120" cy="120" r="40" fill="none" stroke="url(#goldRim)" stroke-width="1.2" opacity="0.65"/>
+
+      <!-- Изогнутые перекладины (күлдіреуіш) 3×3 -->
+      <g fill="none" stroke="url(#goldMain)" stroke-width="3.6" stroke-linecap="round">
+        <!-- Горизонтальная дуга -->
+        <path d="M76 120 Q120 112 164 120"/>
+        <path d="M80 104 Q120 92 160 104"/>
+        <path d="M80 136 Q120 148 160 136"/>
+        <!-- Вертикальная дуга -->
+        <path d="M120 76 Q112 120 120 164"/>
+        <path d="M104 80 Q92 120 104 160"/>
+        <path d="M136 80 Q148 120 136 160"/>
+      </g>
+
+      <!-- Тонкий световой блик на шаңыраке -->
+      <circle cx="120" cy="120" r="46" fill="none" stroke="#fff3cc" stroke-width="0.9" opacity="0.4" stroke-dasharray="60 240" transform="rotate(-110 120 120)"/>
+
+      <!-- Небольшой бирюзовый центр (отсылка к көк ту) -->
+      <polygon points="120,113 127,120 120,127 113,120" fill="url(#turqGem)" stroke="#ffebb2" stroke-width="1.1"/>
+    </g>
+
+    <!-- Верхняя корона — ромб көк ту в золотой оправе -->
+    <g>
+      <path d="M120 28 L134 48 L120 62 L106 48 Z" fill="url(#goldMain)" stroke="#4c3109" stroke-width="1"/>
+      <polygon points="120,35 129,48 120,56 111,48" fill="url(#turqGem)"/>
+      <polygon points="120,35 125,48 120,50 115,48" fill="#a8f0fa" opacity="0.45"/>
+      <!-- Нижний наконечник щита -->
+      <path d="M120 184 L129 198 L120 218 L111 198 Z" fill="url(#goldMain)" stroke="#4c3109" stroke-width="1"/>
+      <line x1="120" y1="189" x2="120" y2="211" stroke="#fff1c4" stroke-width="1" opacity="0.5"/>
+    </g>
+  </g>
+</svg>

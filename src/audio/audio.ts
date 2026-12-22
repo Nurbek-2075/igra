@@ -1,9 +1,33 @@
 // И6 «Звуки боя и природы»: всё синтезируется кодом (Web Audio), аудиофайлов нет.
 // AudioContext создаётся только в sfx.init() — из первого жеста игрока.
 import { on } from '../core/events';
-import type { SceneId, SquadKind, SquadState } from '../core/types';
-import { ambienceFor, approach, GALLOP_BEATS, gallopPeriod, gallopingCount, hoofLevel, RateLimiter } from './sfx-logic';
-import { makeNoiseBuffer, VoiceLimiter } from './synth';
+import type { SceneId, SquadState } from '../core/types';
+import {
+  ambienceFor,
+  approach,
+  batyrChargeCount,
+  CHARGE_BOOST_SEC,
+  fightingCount,
+  GALLOP_BEATS,
+  gallopPeriod,
+  gallopingCount,
+  hoofLevelWithCharge,
+  nextCryDelay,
+  nextThunderDelay,
+  RateLimiter,
+  roarLevel,
+  shouldThunder,
+} from './sfx-logic';
+import {
+  createRoarBed,
+  makeNoiseBuffer,
+  playArrowWhoosh,
+  playBattleCry,
+  playChargeHoof,
+  playSwordClash,
+  playThunder,
+  VoiceLimiter,
+} from './synth';
 
 export interface Sfx {
   /** Вызывать из первого клика/клавиши. */
@@ -11,7 +35,9 @@ export interface Sfx {
   setMuted(muted: boolean): void;
   /** Пауза боя: бой замолкает (природа может остаться тише). */
   setPaused(paused: boolean): void;
-  /** Каждый кадр в бою: громкость копыт по числу скачущих отрядов. Вне боя — пустой массив. */
+  /** Плавное приглушение природы (ветер и дождь) под реплики голоса (−6 дБ). */
+  setDucking(active: boolean): void;
+  /** Каждый кадр в бою: громкость копыт и гула схватки. Вне боя — пустой массив. */
   update(dt: number, squads: readonly SquadState[]): void;
 }
 
@@ -20,9 +46,15 @@ const MASTER = 0.5;
 const WIND_GAIN = 0.16;
 const RAIN_GAIN = 0.07;
 const NATURE_PAUSED = 0.3;
-const MAX_VOICES = 24;
+const NATURE_DUCK_GAIN = 0.5;
+const NATURE_DUCK_ATTACK = 0.08;
+const NATURE_DUCK_RELEASE = 0.45;
+const ROAR_MAX_GAIN = 0.22;
+const ROAR_TAU = 0.35;
+const MAX_VOICES = 28;
 /** Капли дождя не занимают последние голоса — их оставляем бою. */
 const DROP_VOICES = 14;
+const CRY_VOICES = 20;
 const LOOKAHEAD = 0.2;
 const TICK_MS = 50;
 const HOOF_TAU = 0.1;
@@ -31,8 +63,10 @@ interface Engine {
   ctx: AudioContext;
   master: GainNode;
   nature: GainNode;
+  duckGain: GainNode;
   battle: GainNode;
   hoofBus: GainNode;
+  roarLevel: GainNode;
   windLevel: GainNode;
   rainLevel: GainNode;
   noise: AudioBuffer;
@@ -44,17 +78,26 @@ let engine: Engine | null = null;
 let failed = false;
 let muted = false;
 let paused = false;
+let voiceDucked = false;
 let scene: SceneId | null = null;
 let subscribed = false;
 
-// Копыта: сглаженная громкость и lookahead-планировщик по ctx.currentTime.
+// Копыта и натиск конницы: сглаженная громкость и lookahead-планировщик по ctx.currentTime.
 let hoofCount = 0;
+let batyrCount = 0;
 let hoofTarget = 0;
 let hoofSmooth = 0;
 let hoofNext = 0;
 let hoofBeat = 0;
-// Капли дождя.
+let chargeBoost = 0;
+let chargeTimer = 0;
+// Рёв схватки и дальние боевые выкрики.
+let fightTotal = 0;
+let roarSmooth = 0;
+let cryNext = 0;
+// Капли дождя и гром (Акт 1).
 let rainNext = 0;
+let thunderNext = 0;
 
 const hitLimit = new RateLimiter(1 / 8);
 const volleyLimit = new RateLimiter(0.25);
@@ -94,7 +137,9 @@ function buildEngine(): Engine | null {
 
   const nature = ctx.createGain();
   nature.gain.value = paused ? NATURE_PAUSED : 1;
-  nature.connect(comp);
+  const duckGain = ctx.createGain();
+  duckGain.gain.value = voiceDucked ? NATURE_DUCK_GAIN : 1;
+  nature.connect(duckGain).connect(comp);
   const battle = ctx.createGain();
   battle.gain.value = paused ? 0 : 1;
   battle.connect(comp);
@@ -104,6 +149,9 @@ function buildEngine(): Engine | null {
 
   // Один буфер шума на всё (2 с), создаётся один раз.
   const noise = makeNoiseBuffer(ctx, 2);
+
+  // Формантный хоровой гул схватки (управляется в update() по числу сражающихся отрядов).
+  const roarLevel = createRoarBed(ctx, noise, battle);
 
   // Ветер: петля шума → полоса, частота и громкость медленно «гуляют».
   const windSrc = ctx.createBufferSource();
@@ -160,7 +208,7 @@ function buildEngine(): Engine | null {
       else void engine.ctx.resume().catch(() => {});
     });
   }
-  return { ctx, master, nature, battle, hoofBus, windLevel, rainLevel, noise, voices, timer };
+  return { ctx, master, nature, duckGain, battle, hoofBus, roarLevel, windLevel, rainLevel, noise, voices, timer };
 }
 
 function applyAmbience(e: Engine): void {
@@ -203,38 +251,6 @@ function noiseSrc(e: Engine): AudioBufferSourceNode {
   return s;
 }
 
-/** Глухой удар копыта: синус с падением частоты + низкий шумовой «тук». */
-function playHoof(e: Engine, t: number, vel: number): void {
-  if (!e.voices.tryTake()) return;
-  const { ctx } = e;
-  const v = Math.min(1, vel);
-  const osc = ctx.createOscillator();
-  osc.type = 'sine';
-  const f = rand(85, 110);
-  osc.frequency.setValueAtTime(f, t);
-  osc.frequency.exponentialRampToValueAtTime(f * 0.5, t + 0.08);
-  const og = ctx.createGain();
-  og.gain.setValueAtTime(0.0001, t);
-  og.gain.exponentialRampToValueAtTime(0.55 * v, t + 0.004);
-  og.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
-  const ns = noiseSrc(e);
-  const lp = ctx.createBiquadFilter();
-  lp.type = 'lowpass';
-  lp.frequency.value = rand(500, 800);
-  const ng = ctx.createGain();
-  ng.gain.setValueAtTime(0.4 * v, t);
-  ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
-  const pan = ctx.createStereoPanner();
-  pan.pan.value = rand(-0.4, 0.4);
-  osc.connect(og).connect(pan);
-  ns.connect(lp).connect(ng).connect(pan);
-  pan.connect(e.hoofBus);
-  ns.start(t, rand(0, 1.8));
-  oneShot(e, [osc], [og, lp, ng, pan], t, t + 0.14);
-  ns.stop(t + 0.14);
-  ns.onended = () => ns.disconnect();
-}
-
 /** Капля: короткий щелчок шума в узкой полосе на случайной высоте. */
 function playDrop(e: Engine, t: number): void {
   if (e.voices.active >= DROP_VOICES || !e.voices.tryTake()) return;
@@ -259,110 +275,6 @@ function playDrop(e: Engine, t: number): void {
     bp.disconnect();
     g.disconnect();
     pan.disconnect();
-  };
-}
-
-/** Удар оружия: металл (звенящие негармоничные обертоны) или дерево (глухой щелчок). */
-function playHit(e: Engine, kind: SquadKind): void {
-  if (!e.voices.tryTake()) return;
-  const { ctx } = e;
-  const t = ctx.currentTime + 0.01;
-  const out = ctx.createGain();
-  out.gain.value = 0.32;
-  const pan = ctx.createStereoPanner();
-  pan.pan.value = rand(-0.5, 0.5);
-  out.connect(pan).connect(e.battle);
-  const srcs: AudioScheduledSourceNode[] = [];
-  const nodes: AudioNode[] = [out, pan];
-  let dur: number;
-  if (kind === 'spear') {
-    // Дерево: треугольник с падением + полосовой шум.
-    dur = 0.12;
-    const o = ctx.createOscillator();
-    o.type = 'triangle';
-    const f = rand(170, 260);
-    o.frequency.setValueAtTime(f, t);
-    o.frequency.exponentialRampToValueAtTime(f * 0.6, t + 0.08);
-    const og = ctx.createGain();
-    og.gain.setValueAtTime(0.0001, t);
-    og.gain.exponentialRampToValueAtTime(0.7, t + 0.003);
-    og.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(og).connect(out);
-    srcs.push(o);
-    nodes.push(og);
-  } else {
-    // Металл: три негармоничных синуса с быстрым спадом.
-    dur = 0.3;
-    const f = rand(650, 1150);
-    for (const [ratio, amp] of [
-      [1, 0.4],
-      [2.76, 0.25],
-      [5.4, 0.12],
-    ] as const) {
-      const o = ctx.createOscillator();
-      o.type = 'sine';
-      o.frequency.value = f * ratio;
-      const og = ctx.createGain();
-      og.gain.setValueAtTime(0.0001, t);
-      og.gain.exponentialRampToValueAtTime(amp, t + 0.002);
-      og.gain.exponentialRampToValueAtTime(0.0001, t + dur / ratio + 0.05);
-      o.connect(og).connect(out);
-      srcs.push(o);
-      nodes.push(og);
-    }
-  }
-  // Общий шумовой щелчок удара.
-  const ns = noiseSrc(e);
-  const bp = ctx.createBiquadFilter();
-  bp.type = 'bandpass';
-  bp.frequency.value = kind === 'spear' ? rand(700, 1100) : rand(2500, 4000);
-  bp.Q.value = 2;
-  const ng = ctx.createGain();
-  ng.gain.setValueAtTime(0.5, t);
-  ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.04);
-  ns.connect(bp).connect(ng).connect(out);
-  srcs.push(ns);
-  nodes.push(bp, ng);
-  oneShot(e, srcs, nodes, t, t + dur + 0.06);
-}
-
-/** Залп: несколько шуршащих свистов, полоса шума скользит сверху вниз. */
-function playVolley(e: Engine): void {
-  if (!e.voices.tryTake()) return;
-  const { ctx } = e;
-  const t = ctx.currentTime + 0.01;
-  const out = ctx.createGain();
-  out.gain.value = 0.5;
-  out.connect(e.battle);
-  const srcs: AudioScheduledSourceNode[] = [];
-  const nodes: AudioNode[] = [out];
-  const end = t + 0.85;
-  for (let i = 0; i < 3; i++) {
-    const t1 = t + rand(0, 0.12);
-    const ns = noiseSrc(e);
-    ns.playbackRate.value = rand(0.9, 1.1);
-    const bp = ctx.createBiquadFilter();
-    bp.type = 'bandpass';
-    bp.Q.value = 1.6;
-    bp.frequency.setValueAtTime(rand(2800, 3600), t1);
-    bp.frequency.exponentialRampToValueAtTime(rand(900, 1300), t1 + 0.6);
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.setValueAtTime(0.0001, t1);
-    g.gain.exponentialRampToValueAtTime(0.35, t1 + 0.14);
-    g.gain.exponentialRampToValueAtTime(0.0001, t1 + 0.65);
-    const pan = ctx.createStereoPanner();
-    pan.pan.value = rand(-0.6, 0.6);
-    ns.connect(bp).connect(g).connect(pan).connect(out);
-    srcs.push(ns);
-    nodes.push(bp, g, pan);
-  }
-  for (const s of srcs) (s as AudioBufferSourceNode).start(t, rand(0, 1.1));
-  for (const s of srcs) s.stop(end);
-  srcs[0].onended = () => {
-    e.voices.release();
-    for (const s of srcs) s.disconnect();
-    for (const n of nodes) n.disconnect();
   };
 }
 
@@ -454,7 +366,7 @@ function playCartLost(e: Engine): void {
   oneShot(e, [o, drone, ns], [out, og, dlp, dg, nlp, ng], t, t + dur + 0.05);
 }
 
-/** Планировщик: копыта и капли ставятся заранее на LOOKAHEAD по ctx.currentTime. */
+/** Планировщик: копыта, выкрики, капли и гром ставятся заранее на LOOKAHEAD по ctx.currentTime. */
 function tick(): void {
   const e = live();
   if (!e) return;
@@ -462,19 +374,25 @@ function tick(): void {
     const now = e.ctx.currentTime;
     const horizon = now + LOOKAHEAD;
 
-    // Копыта.
-    if (!paused && hoofSmooth > 0.02 && hoofCount > 0) {
+    // Копыта и наступление конницы.
+    if (!paused && hoofSmooth > 0.02 && (hoofCount > 0 || chargeBoost > 0.05)) {
       if (hoofNext < now - 0.1) {
         hoofNext = now + 0.03;
         hoofBeat = 0;
       }
-      const period = gallopPeriod(hoofCount);
+      const period = gallopPeriod(hoofCount + batyrCount, chargeBoost);
+      const heavy = batyrCount > 0 || chargeBoost > 0.25;
       let guard = 0;
       while (hoofNext < horizon && guard++ < 32) {
         const t = hoofNext + rand(0, 0.012);
-        playHoof(e, t, hoofBeat === 2 ? 1 : 0.75);
-        // Второй слой — другие отряды скачут чуть вразнобой.
-        if (hoofCount >= 2) playHoof(e, t + rand(0.05, 0.09), 0.55);
+        playChargeHoof(e.ctx, e.noise, e.voices, e.hoofBus, t, hoofBeat === 2 ? 1 : 0.78, heavy);
+        // Дополнительный слой — другие отряды и эскадрон натиска скачут чуть вразнобой.
+        if (hoofCount >= 2 || batyrCount >= 1) {
+          playChargeHoof(e.ctx, e.noise, e.voices, e.hoofBus, t + rand(0.05, 0.09), 0.58, heavy);
+        }
+        if (batyrCount > 0 && chargeBoost > 0.1) {
+          playChargeHoof(e.ctx, e.noise, e.voices, e.hoofBus, t + rand(0.025, 0.055), 0.65, true);
+        }
         hoofBeat++;
         if (hoofBeat >= GALLOP_BEATS.length) {
           hoofBeat = 0;
@@ -485,6 +403,17 @@ function tick(): void {
       }
     } else {
       hoofNext = 0;
+    }
+
+    // Редкие дальние выкрики схватки.
+    if (!paused && fightTotal > 0) {
+      if (cryNext === 0) cryNext = now + nextCryDelay(fightTotal);
+      if (cryNext <= horizon && e.voices.active < CRY_VOICES) {
+        playBattleCry(e.ctx, e.noise, e.voices, e.battle, Math.max(now + 0.02, cryNext));
+        cryNext = now + nextCryDelay(fightTotal);
+      }
+    } else {
+      cryNext = 0;
     }
 
     // Капли дождя (на паузе тоже — природа лишь тише).
@@ -498,6 +427,17 @@ function tick(): void {
       }
     } else {
       rainNext = 0;
+    }
+
+    // Гром в дождливых сценах Акта 1 (1.1, 1.2) каждые 18–35 с.
+    if (shouldThunder(scene)) {
+      if (thunderNext === 0) thunderNext = now + nextThunderDelay();
+      if (thunderNext <= horizon) {
+        playThunder(e.ctx, e.noise, e.voices, e.nature, Math.max(now + 0.03, thunderNext));
+        thunderNext = now + nextThunderDelay();
+      }
+    } else {
+      thunderNext = 0;
     }
   } catch {
     /* без звука — не ломаем игру */
@@ -522,12 +462,20 @@ function subscribe(): void {
     scene = ev.scene;
     paused = false;
     hoofCount = 0;
+    batyrCount = 0;
     hoofTarget = 0;
+    chargeBoost = 0;
+    chargeTimer = 0;
+    fightTotal = 0;
+    roarSmooth = 0;
+    cryNext = 0;
+    thunderNext = 0;
     const e = engine;
     if (!e) return;
     try {
       applyAmbience(e);
       applyPause(e);
+      glide(e.roarLevel.gain, 0, e.ctx.currentTime, 0.15);
     } catch {
       /* ignore */
     }
@@ -535,13 +483,17 @@ function subscribe(): void {
   on('hit', (ev) => {
     if (paused) return;
     guarded((e) => {
-      if (hitLimit.tryFire(e.ctx.currentTime)) playHit(e, ev.kind);
+      if (hitLimit.tryFire(e.ctx.currentTime)) {
+        playSwordClash(e.ctx, e.noise, e.voices, e.battle, e.ctx.currentTime + 0.01, ev.kind, rand(-0.55, 0.55));
+      }
     });
   });
   on('volley', () => {
     if (paused) return;
     guarded((e) => {
-      if (volleyLimit.tryFire(e.ctx.currentTime)) playVolley(e);
+      if (volleyLimit.tryFire(e.ctx.currentTime)) {
+        playArrowWhoosh(e.ctx, e.noise, e.voices, e.battle, e.ctx.currentTime + 0.01);
+      }
     });
   });
   const horn = () => {
@@ -550,7 +502,12 @@ function subscribe(): void {
       if (hornLimit.tryFire(e.ctx.currentTime)) playHorn(e);
     });
   };
-  on('charge', horn);
+  on('charge', () => {
+    if (paused) return;
+    chargeBoost = 1;
+    chargeTimer = CHARGE_BOOST_SEC;
+    horn();
+  });
   on('ability', (ev) => {
     if (ev.name === 'uran') horn();
   });
@@ -610,18 +567,55 @@ export const sfx: Sfx = {
     }
   },
 
+  setDucking(active: boolean) {
+    subscribe();
+    voiceDucked = active;
+    const e = engine;
+    if (!e) return;
+    try {
+      const now = e.ctx.currentTime;
+      const g = e.duckGain.gain;
+      g.cancelScheduledValues(now);
+      g.setValueAtTime(g.value, now);
+      g.linearRampToValueAtTime(active ? NATURE_DUCK_GAIN : 1, now + (active ? NATURE_DUCK_ATTACK : NATURE_DUCK_RELEASE));
+    } catch {
+      /* ignore */
+    }
+  },
+
   update(dt: number, squads: readonly SquadState[]) {
     subscribe();
-    hoofCount = gallopingCount(squads);
-    hoofTarget = paused ? 0 : hoofLevel(hoofCount);
     const step = Number.isFinite(dt) ? Math.min(Math.max(dt, 0), 0.25) : 0;
-    const prev = hoofSmooth;
+    if (!paused && chargeTimer > 0) {
+      chargeTimer = Math.max(0, chargeTimer - step);
+      chargeBoost = chargeTimer > 0 ? Math.min(1, chargeTimer / 1.0) : 0;
+    } else if (chargeTimer <= 0) {
+      chargeBoost = 0;
+    }
+
+    hoofCount = gallopingCount(squads);
+    batyrCount = batyrChargeCount(squads);
+    hoofTarget = paused ? 0 : hoofLevelWithCharge(hoofCount, chargeBoost);
+    const prevHoof = hoofSmooth;
     hoofSmooth = approach(hoofSmooth, hoofTarget, step, HOOF_TAU);
     if (hoofSmooth < 0.001 && hoofTarget === 0) hoofSmooth = 0;
+
+    fightTotal = fightingCount(squads);
+    const roarTarget = paused ? 0 : roarLevel(fightTotal);
+    const prevRoar = roarSmooth;
+    roarSmooth = approach(roarSmooth, roarTarget, step, ROAR_TAU);
+    if (roarSmooth < 0.001 && roarTarget === 0) roarSmooth = 0;
+
     const e = engine;
-    if (!e || Math.abs(hoofSmooth - prev) < 0.002) return;
+    if (!e) return;
     try {
-      glide(e.hoofBus.gain, hoofSmooth, e.ctx.currentTime, 0.05);
+      const now = e.ctx.currentTime;
+      if (Math.abs(hoofSmooth - prevHoof) >= 0.002) {
+        glide(e.hoofBus.gain, hoofSmooth, now, 0.05);
+      }
+      if (Math.abs(roarSmooth - prevRoar) >= 0.002) {
+        glide(e.roarLevel.gain, roarSmooth * ROAR_MAX_GAIN, now, 0.12);
+      }
     } catch {
       /* ignore */
     }

@@ -97,6 +97,8 @@ export function createField(root: HTMLElement, canvas: HTMLCanvasElement, battle
     },
     /** Игрок ушёл с поля: приказы больше не принимаются. */
     end,
+    /** Текущая метка приказа (для озвучки движения и атаки). */
+    mark: () => controls?.mark() ?? null,
     update(dt: number) {
       if (!controls) return
       defense()

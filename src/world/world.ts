@@ -31,7 +31,8 @@ const FIRES: { x: number; z: number; power: number; wreck?: number }[] = [
   { x: -74, z: -62, power: 1.9, wreck: 0.7 },
   { x: 62, z: -84, power: 2.1, wreck: 2.4 },
   { x: 104, z: -28, power: 1.4, wreck: 1.6 },
-  { x: -112, z: 36, power: 1.5, wreck: -2.1 },
+  // Дальше от дороги каравана: на старте 1.2 эту повозку принимали за свою разбитую.
+  { x: -112, z: 64, power: 1.5, wreck: -2.1 },
   { x: 78, z: 66, power: 1.6, wreck: -0.6 },
 ];
 const PENNANT = { khanate: new THREE.Color(0x3aa8e0), enemy: new THREE.Color(0x8a1626) };

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { MusicCue } from './music';
+import { emit } from '../core/events';
+import { music, MUSIC_MASTER, MUSIC_PAUSE_FACTOR, targetMasterGain, trimFadingTracks, type MusicCue } from './music';
 import { cueKind, kuiPhraseNotes, patternFor, rng, stepDuration } from './patterns';
 import { karplusStrong } from './synth';
 
@@ -62,5 +63,47 @@ describe('музыка: струна Karplus-Strong', () => {
     expect(peak(0, 4410)).toBeGreaterThan(peak(60000, 66000));
     expect(Math.abs(d[d.length - 1])).toBeLessThan(1e-3);
     expect(karplusStrong(NaN, 44100, 0.1).every((x) => x === 0)).toBe(true);
+  });
+});
+
+describe('музыка: пауза, обрыв на cartLost и лимит затухающих треков', () => {
+  it('целевая громкость мастера учитывает mute, паузу и обрыв', () => {
+    expect(targetMasterGain(false, false, false)).toBe(MUSIC_MASTER);
+    expect(targetMasterGain(false, true, false)).toBeCloseTo(MUSIC_MASTER * MUSIC_PAUSE_FACTOR, 5);
+    expect(targetMasterGain(false, false, true)).toBe(0);
+    expect(targetMasterGain(false, true, true)).toBe(0);
+    expect(targetMasterGain(true, false, false)).toBe(0);
+  });
+
+  it('trimFadingTracks убирает старые затухающие треки при быстром N', () => {
+    const set = new Set(['t1', 't2', 't3']);
+    const disposed: string[] = [];
+    trimFadingTracks(set, (t) => {
+      disposed.push(t);
+      set.delete(t);
+    }, 0);
+    expect(disposed).toEqual(['t1', 't2', 't3']);
+    expect(set.size).toBe(0);
+
+    const set2 = new Set(['a', 'b', 'c']);
+    const disposed2: string[] = [];
+    trimFadingTracks(set2, (t) => {
+      disposed2.push(t);
+      set2.delete(t);
+    }, 1);
+    expect(disposed2).toEqual(['a', 'b']);
+    expect([...set2]).toEqual(['c']);
+  });
+
+  it('setPaused, cut и cartLost безопасны без AudioContext', () => {
+    expect(() => {
+      music.play('2.4');
+      music.setPaused(true);
+      music.setPaused(false);
+      music.cut(0.01);
+      emit({ type: 'cartLost', cartId: 1 });
+      music.setMuted(true);
+      music.setMuted(false);
+    }).not.toThrow();
   });
 });

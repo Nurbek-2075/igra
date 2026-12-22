@@ -1,0 +1,472 @@
+[
+  {
+    "id": "archer_select_1",
+    "role": "archer",
+    "voice": "liam",
+    "trigger": "Выбор",
+    "emotion": "[firm, calm]",
+    "displayText": "Тыңдап тұрмын, хан ием!",
+    "ttsText": "[firm, calm] Тыңдап тұрмын, хан ием!",
+    "translation": "Слушаю, мой хан!"
+  },
+  {
+    "id": "archer_select_2",
+    "role": "archer",
+    "voice": "liam",
+    "trigger": "Выбор",
+    "emotion": "[alert]",
+    "displayText": "Садақ дайын!",
+    "ttsText": "[alert] Садақ дайын!",
+    "translation": "Лук наготове!"
+  },
+  {
+    "id": "archer_select_3",
+    "role": "archer",
+    "voice": "liam",
+    "trigger": "Выбор",
+    "emotion": "[confident]",
+    "displayText": "Әміріңізді күтеміз!",
+    "ttsText": "[confident] Әміріңізді күтеміз!",
+    "translation": "Ждём вашего приказа!"
+  },
+  {
+    "id": "archer_move_1",
+    "role": "archer",
+    "voice": "liam",
+    "trigger": "Движение",
+    "emotion": "[swift, resolute]",
+    "displayText": "Құп болады! Көштік!",
+    "ttsText": "[swift, resolute] Құп болады! Көштік!",
+    "translation": "Слушаюсь! Выдвигаемся!"
+  },
+  {
+    "id": "archer_move_2",
+    "role": "archer",
+    "voice": "liam",
+    "trigger": "Движение",
+    "emotion": "[firm]",
+    "displayText": "Желдей жетеміз!",
+    "ttsText": "[firm] Желдей жетеміз!",
+    "translation": "Домчимся как ветер!"
+  },
+  {
+    "id": "archer_move_3",
+    "role": "archer",
+    "voice": "liam",
+    "trigger": "Движение",
+    "emotion": "[urgent]",
+    "displayText": "Орын ауыстырамыз!",
+    "ttsText": "[urgent] Орын ауыстырамыз!",
+    "translation": "Меняем позицию!"
+  },
+  {
+    "id": "archer_attack_1",
+    "role": "archer",
+    "voice": "liam",
+    "trigger": "Атака",
+    "emotion": "[shouting]",
+    "displayText": "Жебе тартыңдар! Атыңдар!",
+    "ttsText": "[shouting] Жебе тартыңдар! Атыңдар!",
+    "translation": "Натяните стрелы! Стреляйте!"
+  },
+  {
+    "id": "archer_attack_2",
+    "role": "archer",
+    "voice": "liam",
+    "trigger": "Атака",
+    "emotion": "[battle cry]",
+    "displayText": "Жауға оқ жаудырайық!",
+    "ttsText": "[battle cry] Жауға оқ жаудырайық!",
+    "translation": "Обрушим стрелы на врага!"
+  },
+  {
+    "id": "archer_attack_3",
+    "role": "archer",
+    "voice": "liam",
+    "trigger": "Атака",
+    "emotion": "[fierce]",
+    "displayText": "Көздеп атыңдар, жігіттер!",
+    "ttsText": "[fierce] Көздеп атыңдар, жігіттер!",
+    "translation": "Цельтесь точно, джигиты!"
+  },
+  {
+    "id": "archer_fight_1",
+    "role": "archer",
+    "voice": "liam",
+    "trigger": "Бой (фон)",
+    "emotion": "[shouting]",
+    "displayText": "Тағы да оқ! Тоқтамаңдар!",
+    "ttsText": "[shouting] Тағы да оқ! Тоқтамаңдар!",
+    "translation": "Ещё стрел! Не останавливайтесь!"
+  },
+  {
+    "id": "archer_fight_2",
+    "role": "archer",
+    "voice": "liam",
+    "trigger": "Бой (фон)",
+    "emotion": "[urgent]",
+    "displayText": "Алыстан соғыңдар!",
+    "ttsText": "[urgent] Алыстан соғыңдар!",
+    "translation": "Бейте издалека!"
+  },
+  {
+    "id": "archer_flee_1",
+    "role": "archer",
+    "voice": "liam",
+    "trigger": "Бегство",
+    "emotion": "[panicked, breathless]",
+    "displayText": "Шегінеміз! Сап бұзылды!",
+    "ttsText": "[panicked, breathless] Шегінеміз! Сап бұзылды!",
+    "translation": "Отступаем! Строй прорван!"
+  },
+  {
+    "id": "spear_select_1",
+    "role": "spear",
+    "voice": "callum",
+    "trigger": "Выбор",
+    "emotion": "[gruff, resolute]",
+    "displayText": "Шепте тұрмыз, сұлтан!",
+    "ttsText": "[gruff, resolute] Шепте тұрмыз, сұлтан!",
+    "translation": "Стоим в строю, султан!"
+  },
+  {
+    "id": "spear_select_2",
+    "role": "spear",
+    "voice": "callum",
+    "trigger": "Выбор",
+    "emotion": "[deep, firm]",
+    "displayText": "Найзалар дайын!",
+    "ttsText": "[deep, firm] Найзалар дайын!",
+    "translation": "Копья наготове!"
+  },
+  {
+    "id": "spear_select_3",
+    "role": "spear",
+    "voice": "callum",
+    "trigger": "Выбор",
+    "emotion": "[calm, stern]",
+    "displayText": "Бұйрығыңызды айтыңыз!",
+    "ttsText": "[calm, stern] Бұйрығыңызды айтыңыз!",
+    "translation": "Отдавайте приказ!"
+  },
+  {
+    "id": "spear_move_1",
+    "role": "spear",
+    "voice": "callum",
+    "trigger": "Движение",
+    "emotion": "[firm]",
+    "displayText": "Қадам бастық! Бұйрық орындалды!",
+    "ttsText": "[firm] Қадам бастық! Бұйрық орындалды!",
+    "translation": "Выступили! Приказ принят!"
+  },
+  {
+    "id": "spear_move_2",
+    "role": "spear",
+    "voice": "callum",
+    "trigger": "Движение",
+    "emotion": "[heavy, resolute]",
+    "displayText": "Қалқан мен найзаны жинаңдар!",
+    "ttsText": "[heavy, resolute] Қалқан мен найзаны жинаңдар!",
+    "translation": "Сомкнуть щиты и копья!"
+  },
+  {
+    "id": "spear_move_3",
+    "role": "spear",
+    "voice": "callum",
+    "trigger": "Движение",
+    "emotion": "[stern]",
+    "displayText": "Жүрдік, сапты бұзбаңдар!",
+    "ttsText": "[stern] Жүрдік, сапты бұзбаңдар!",
+    "translation": "Идём, не ломайте строй!"
+  },
+  {
+    "id": "spear_attack_1",
+    "role": "spear",
+    "voice": "callum",
+    "trigger": "Атака",
+    "emotion": "[shouting]",
+    "displayText": "Найзаны тік ұстаңдар! Алға!",
+    "ttsText": "[shouting] Найзаны тік ұстаңдар! Алға!",
+    "translation": "Копья прямо! Вперёд!"
+  },
+  {
+    "id": "spear_attack_2",
+    "role": "spear",
+    "voice": "callum",
+    "trigger": "Атака",
+    "emotion": "[battle cry]",
+    "displayText": "Шеппен барыңдар! Төтеп беріңдер!",
+    "ttsText": "[battle cry] Шеппен барыңдар! Төтеп беріңдер!",
+    "translation": "Идите стеной! Выстоим!"
+  },
+  {
+    "id": "spear_attack_3",
+    "role": "spear",
+    "voice": "callum",
+    "trigger": "Атака",
+    "emotion": "[fierce]",
+    "displayText": "Жауды түйреңдер!",
+    "ttsText": "[fierce] Жауды түйреңдер!",
+    "translation": "Пронзайте врага!"
+  },
+  {
+    "id": "spear_fight_1",
+    "role": "spear",
+    "voice": "callum",
+    "trigger": "Бой (фон)",
+    "emotion": "[shouting, strained]",
+    "displayText": "Беріспеңдер! Табан тіреп тұрыңдар!",
+    "ttsText": "[shouting, strained] Беріспеңдер! Табан тіреп тұрыңдар!",
+    "translation": "Не сдавайтесь! Стойте насмерть!"
+  },
+  {
+    "id": "spear_fight_2",
+    "role": "spear",
+    "voice": "callum",
+    "trigger": "Бой (фон)",
+    "emotion": "[angry]",
+    "displayText": "Бекем тұрыңдар! Өткізбеңдер!",
+    "ttsText": "[angry] Бекем тұрыңдар! Өткізбеңдер!",
+    "translation": "Держитесь крепко! Не пропускайте!"
+  },
+  {
+    "id": "spear_flee_1",
+    "role": "spear",
+    "voice": "callum",
+    "trigger": "Бегство",
+    "emotion": "[exhausted, panicked]",
+    "displayText": "Қоршап алды! Шегінеміз!",
+    "ttsText": "[exhausted, panicked] Қоршап алды! Шегінеміз!",
+    "translation": "Окружили! Отходим!"
+  },
+  {
+    "id": "batyr_select_1",
+    "role": "batyr",
+    "voice": "adam",
+    "trigger": "Выбор",
+    "emotion": "[deep, proud]",
+    "displayText": "Нөкерлер әзір, хан ием!",
+    "ttsText": "[deep, proud] Нөкерлер әзір, хан ием!",
+    "translation": "Нукеры готовы, мой хан!"
+  },
+  {
+    "id": "batyr_select_2",
+    "role": "batyr",
+    "voice": "adam",
+    "trigger": "Выбор",
+    "emotion": "[commanding]",
+    "displayText": "Қандай әмір, қолбасы?",
+    "ttsText": "[commanding] Қандай әмір, қолбасы?",
+    "translation": "Какое повеление, полководец?"
+  },
+  {
+    "id": "batyr_select_3",
+    "role": "batyr",
+    "voice": "adam",
+    "trigger": "Выбор",
+    "emotion": "[resolute]",
+    "displayText": "Ат үстіндеміз, дайынбыз!",
+    "ttsText": "[resolute] Ат үстіндеміз, дайынбыз!",
+    "translation": "Мы в седле, готовы!"
+  },
+  {
+    "id": "batyr_move_1",
+    "role": "batyr",
+    "voice": "adam",
+    "trigger": "Движение",
+    "emotion": "[deep, fierce]",
+    "displayText": "Ер-тоқымды бекітіңдер! Кеттік!",
+    "ttsText": "[deep, fierce] Ер-тоқымды бекітіңдер! Кеттік!",
+    "translation": "Поправьте сёдла! В путь!"
+  },
+  {
+    "id": "batyr_move_2",
+    "role": "batyr",
+    "voice": "adam",
+    "trigger": "Движение",
+    "emotion": "[commanding]",
+    "displayText": "Шабыңдар, жігіттер!",
+    "ttsText": "[commanding] Шабыңдар, жігіттер!",
+    "translation": "Скачите, джигиты!"
+  },
+  {
+    "id": "batyr_move_3",
+    "role": "batyr",
+    "voice": "adam",
+    "trigger": "Движение",
+    "emotion": "[swift]",
+    "displayText": "Әміріңізге құлдық!",
+    "ttsText": "[swift] Әміріңізге құлдық!",
+    "translation": "Слушаюсь вашего приказа!"
+  },
+  {
+    "id": "batyr_attack_1",
+    "role": "batyr",
+    "voice": "adam",
+    "trigger": "Атака",
+    "emotion": "[battle cry]",
+    "displayText": "Ақсауыт нөкерлер! Ат қойыңдар!",
+    "ttsText": "[battle cry] Ақсауыт нөкерлер! Ат қойыңдар!",
+    "translation": "Степные нукеры! В конную атаку!"
+  },
+  {
+    "id": "batyr_attack_2",
+    "role": "batyr",
+    "voice": "adam",
+    "trigger": "Атака",
+    "emotion": "[shouting]",
+    "displayText": "Қылыш суырыңдар! Алға!",
+    "ttsText": "[shouting] Қылыш суырыңдар! Алға!",
+    "translation": "Обнажите сабли! Вперёд!"
+  },
+  {
+    "id": "batyr_attack_3",
+    "role": "batyr",
+    "voice": "adam",
+    "trigger": "Атака",
+    "emotion": "[fierce]",
+    "displayText": "Жаудың шебін жарайық!",
+    "ttsText": "[fierce] Жаудың шебін жарайық!",
+    "translation": "Прорвём вражеский строй!"
+  },
+  {
+    "id": "batyr_fight_1",
+    "role": "batyr",
+    "voice": "adam",
+    "trigger": "Бой (фон)",
+    "emotion": "[roaring]",
+    "displayText": "Қазақ! Алға! Аямаңдар!",
+    "ttsText": "[roaring] Қазақ! Алға! Аямаңдар!",
+    "translation": "Казах! Вперёд! Без пощады!"
+  },
+  {
+    "id": "batyr_fight_2",
+    "role": "batyr",
+    "voice": "adam",
+    "trigger": "Бой (фон)",
+    "emotion": "[shouting]",
+    "displayText": "Тоқтамаңдар! Соққылаңдар!",
+    "ttsText": "[shouting] Тоқтамаңдар! Соққылаңдар!",
+    "translation": "Не останавливайтесь! Бейте!"
+  },
+  {
+    "id": "batyr_flee_1",
+    "role": "batyr",
+    "voice": "adam",
+    "trigger": "Бегство",
+    "emotion": "[urgent, grim]",
+    "displayText": "Ат басын бұрыңдар! Шегінеміз!",
+    "ttsText": "[urgent, grim] Ат басын бұрыңдар! Шегінеміз!",
+    "translation": "Поворачивайте коней! Отходим!"
+  },
+  {
+    "id": "khan_all_1",
+    "role": "khan",
+    "voice": "george",
+    "trigger": "«Барлығы» (A)",
+    "emotion": "[authoritative]",
+    "displayText": "Бүкіл әскер! Бұйрық тыңдаңдар!",
+    "ttsText": "[authoritative] Бүкіл әскер! Бұйрық тыңдаңдар!",
+    "translation": "Всё войско! Слушай приказ!"
+  },
+  {
+    "id": "khan_all_2",
+    "role": "khan",
+    "voice": "george",
+    "trigger": "«Барлығы» (A)",
+    "emotion": "[commanding]",
+    "displayText": "Барлық жасақ — сапқа!",
+    "ttsText": "[commanding] Барлық жасақ — сапқа!",
+    "translation": "Все отряды — в строй!"
+  },
+  {
+    "id": "khan_uran",
+    "role": "khan",
+    "voice": "george",
+    "trigger": "Приём uran",
+    "emotion": "[epic battle cry]",
+    "displayText": "Ел мен жер үшін! Ұран салыңдар!",
+    "ttsText": "[epic battle cry] Ел мен жер үшін! Ұран салыңдар!",
+    "translation": "За народ и землю! Кличьте уран!"
+  },
+  {
+    "id": "khan_feint",
+    "role": "khan",
+    "voice": "george",
+    "trigger": "Приём feint",
+    "emotion": "[clever, commanding]",
+    "displayText": "Жалған шегініс! Жауды алдаңдар!",
+    "ttsText": "[clever, commanding] Жалған шегініс! Жауды алдаңдар!",
+    "translation": "Ложный отход! Обманите врага!"
+  },
+  {
+    "id": "khan_kui",
+    "role": "khan",
+    "voice": "george",
+    "trigger": "Приём kui",
+    "emotion": "[warm, inspiring]",
+    "displayText": "Домбыра үні рухымызды көтерсін!",
+    "ttsText": "[warm, inspiring] Домбыра үні рухымызды көтерсін!",
+    "translation": "Пусть звуки домбры поднимут дух!"
+  },
+  {
+    "id": "khan_retreat_1",
+    "role": "khan",
+    "voice": "george",
+    "trigger": "Отступление (1.1)",
+    "emotion": "[urgent, shouting]",
+    "displayText": "Туға қарай шегініңіз!",
+    "ttsText": "[urgent, shouting] Туға қарай шегініңіз!",
+    "translation": "Отступайте к знамени!"
+  },
+  {
+    "id": "khan_retreat_2",
+    "role": "khan",
+    "voice": "george",
+    "trigger": "Отступление (1.1)",
+    "emotion": "[urgent]",
+    "displayText": "Халық аман! Енді туға жиналыңдар!",
+    "ttsText": "[urgent] Халық аман! Енді туға жиналыңдар!",
+    "translation": "Народ спасён! Собирайтесь к знамени!"
+  },
+  {
+    "id": "khan_victory",
+    "role": "khan",
+    "voice": "george",
+    "trigger": "Победа",
+    "emotion": "[triumphant]",
+    "displayText": "Жеңіс біздікі! Ел аман қалды!",
+    "ttsText": "[triumphant] Жеңіс біздікі! Ел аман қалды!",
+    "translation": "Победа за нами! Народ спасён!"
+  },
+  {
+    "id": "khan_defeat",
+    "role": "khan",
+    "voice": "george",
+    "trigger": "Поражение",
+    "emotion": "[solemn, resolute]",
+    "displayText": "Шайқас біткен жоқ. Қайта жиналыңдар!",
+    "ttsText": "[solemn, resolute] Шайқас біткен жоқ. Қайта жиналыңдар!",
+    "translation": "Битва не окончена. Соберитесь снова!"
+  },
+  {
+    "id": "intro_1_1_1",
+    "role": "narrator",
+    "voice": "george",
+    "trigger": "Вступление 1.1 (строка 1)",
+    "emotion": "[solemn, calm]",
+    "displayText": "1457 жыл. Сығанақ маңы. Ойраттар Әбілқайыр ханның әскерін талқандап жатыр.",
+    "ttsText": "[solemn, calm] Мың төрт жүз елу жетінші жыл. Сығанақ маңы. Ойраттар Әбілқайыр ханның әскерін талқандап жатыр.",
+    "translation": "1457 год. Окрестности Сыгнака. Ойраты громят войско хана Абулхаира."
+  },
+  {
+    "id": "intro_1_1_2",
+    "role": "narrator",
+    "voice": "george",
+    "trigger": "Вступление 1.1 (строка 2)",
+    "emotion": "[solemn, resolute]",
+    "displayText": "Осы жеңілістен кейін Керей мен Жәнібек сұлтандар халықты жаңа жерге бастап көшуге бел буады.",
+    "ttsText": "[solemn, resolute] Осы жеңілістен кейін Керей мен Жәнібек сұлтандар халықты жаңа жерге бастап көшуге бел буады.",
+    "translation": "После этого разгрома султаны Керей и Жанибек решат увести народ на новые земли."
+  }
+]

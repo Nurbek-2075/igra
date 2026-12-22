@@ -105,6 +105,7 @@ export function createHints(scene: SceneId): HintsView | null {
     if (q.notify(action)) render();
   }
 
+  // TODO(С1): заменить слепой pointerdown на реальный сигнал приказа из orders.ts Участника 2.
   // Пока боя Участника 2 нет: клик левой кнопкой мимо интерфейса — 'move', следующий — 'attack'.
   const onPointer = (e: PointerEvent) => {
     if (e.button !== 0) return;

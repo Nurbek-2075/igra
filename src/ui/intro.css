@@ -10,7 +10,29 @@
 }
 
 .intro-head { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.scene-meta { display: inline-flex; align-items: center; gap: 10px; }
 .intro-head .scene-no { animation: introFade 0.5s ease 0.1s both; }
+
+/* Тихий индикатор звучащей закадровой озвучки. */
+.voice-wave {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 11px;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+.voice-wave i {
+  display: block;
+  width: 2px;
+  height: 4px;
+  border-radius: 1px;
+  background: var(--gold);
+}
+.screen.intro.speaking .voice-wave { opacity: 0.9; }
+.screen.intro.speaking .voice-wave i:nth-child(1) { animation: voiceBar 0.7s ease-in-out infinite; }
+.screen.intro.speaking .voice-wave i:nth-child(2) { animation: voiceBar 0.7s ease-in-out 0.18s infinite; }
+.screen.intro.speaking .voice-wave i:nth-child(3) { animation: voiceBar 0.7s ease-in-out 0.36s infinite; }
 .intro-title { animation: introFade 0.5s ease 0.25s both; }
 .intro-title .kk {
   display: block;
@@ -83,11 +105,16 @@
   from { opacity: 1; }
   to { opacity: 0; }
 }
+@keyframes voiceBar {
+  0%, 100% { height: 4px; opacity: 0.65; }
+  50% { height: 11px; opacity: 1; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .screen.intro .panel,
   .intro-head .scene-no,
   .intro-title,
   .intro-rule,
-  .intro-foot { animation: none; }
+  .intro-foot,
+  .screen.intro.speaking .voice-wave i { animation: none; }
 }

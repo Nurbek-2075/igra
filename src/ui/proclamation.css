@@ -1,0 +1,63 @@
+/* ===== Сцена 2.3 «Провозглашение, 1465» — И8 ===== */
+.screen.proclamation {
+  cursor: pointer;
+  background: radial-gradient(ellipse at center, rgba(28, 20, 8, 0.45) 15%, rgba(6, 4, 2, 0.85) 100%);
+}
+.screen.proclamation .panel {
+  width: min(860px, 92vw);
+  animation: proclamationRise 0.7s ease both;
+}
+.proclamation-title .kk {
+  display: block;
+  font-size: clamp(28px, 5vh, 42px);
+  color: var(--gold);
+  letter-spacing: 0.06em;
+  text-shadow: 0 2px 24px rgba(212, 169, 79, 0.35);
+}
+.proclamation-title .ru {
+  display: block;
+  font-size: 14px;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  margin-top: 4px;
+}
+.proclamation-sub .kk {
+  display: block;
+  font-size: 17px;
+  color: var(--gold);
+}
+.proclamation-sub .ru {
+  display: block;
+  font-size: 13px;
+  margin-top: 2px;
+}
+.proclamation-bar {
+  width: min(440px, 80%);
+  height: 5px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid var(--gold-faint);
+  overflow: hidden;
+}
+.proclamation-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, var(--gold-soft), var(--gold));
+  transform-origin: left;
+  transform: scaleX(0);
+}
+.proclamation-time {
+  font-family: var(--serif);
+  font-size: 13px;
+  color: var(--ink-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes proclamationRise {
+  from { opacity: 0; transform: translateY(12px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .screen.proclamation .panel { animation: none; }
+}

@@ -2,6 +2,7 @@ import type { Knowledge, Progress } from '../core/types';
 import { ALL_KNOWLEDGE } from '../story/progress';
 import { CREDITS, FINALE, KNOWLEDGE_LOST, KNOWLEDGE_NAME, MASTER } from '../story/texts';
 import { button, h, line } from './dom';
+import { getLang, t } from './i18n';
 import { ABILITY_ICON } from './icons';
 import { band, decoratePanel } from './ornament';
 import './finale.css';
@@ -99,7 +100,7 @@ function savedPlace(k: Knowledge, delay: number): HTMLElement {
   const m = MASTER[k];
   const card = h(
     'div',
-    { class: 'finale-place saved', title: `${KNOWLEDGE_NAME[k].kk} — ${KNOWLEDGE_NAME[k].ru}` },
+    { class: 'finale-place saved', title: t(KNOWLEDGE_NAME[k]) },
     icon(k, 'finale-icon'),
     h('div', { class: 'finale-who' }, line(m.who, 'div')),
     h('div', { class: 'finale-teaches' }, line(m.teaches, 'div')),
@@ -164,13 +165,14 @@ export function createFinale(opts: FinaleOptions): HTMLElement {
 }
 
 export function createCredits(onBack: () => void): HTMLElement {
+  const lines = CREDITS.linesByLang[getLang()];
   const panel = decoratePanel(
     h(
       'div',
       { class: 'credits-panel' },
       h('div', { class: 'finale-title' }, line(CREDITS.title, 'div')),
       band(),
-      h('ul', { class: 'credits-lines' }, ...CREDITS.lines.map((t) => h('li', { text: t }))),
+      h('ul', { class: 'credits-lines' }, ...lines.map((item) => h('li', { text: item }))),
       button(FINALE.back, onBack),
     ),
   );

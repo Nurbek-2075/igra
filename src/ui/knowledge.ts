@@ -6,6 +6,7 @@ import { ALL_KNOWLEDGE } from '../story/progress';
 import { FINALE, FLOW, KNOWLEDGE_LOST, KNOWLEDGE_NAME, KNOWLEDGE_UI, MASTER } from '../story/texts';
 import { button, h, line } from './dom';
 import { KNOWLEDGE_ICON } from './finale';
+import { t } from './i18n';
 import { decoratePanel } from './ornament';
 import './knowledge.css';
 
@@ -17,10 +18,9 @@ function icon(k: Knowledge, cls: string): HTMLElement {
   return el;
 }
 
-/** «Күй · Кюй»; если по-русски так же (Шежіре) — одно слово. */
+/** Название знания на активном языке. */
 function nameOf(k: Knowledge): string {
-  const n = KNOWLEDGE_NAME[k];
-  return n.kk === n.ru ? n.kk : `${n.kk} · ${n.ru}`;
+  return t(KNOWLEDGE_NAME[k]);
 }
 
 /** Карточки «кто едет в повозках» перед боем 1.2. */
@@ -39,7 +39,7 @@ export function createKnowledgeCards(onDone: () => void): { el: HTMLElement; ski
       icon(k, 'kn-icon'),
       h('div', { class: 'kn-name', text: nameOf(k) }),
       h('div', { class: 'kn-who' }, line(m.who, 'div')),
-      h('div', { class: 'kn-about' }, h('p', { class: 'kk', text: m.about.kk }), h('p', { class: 'ru', text: m.about.ru })),
+      h('div', { class: 'kn-about' }, h('p', { class: 'kk', text: t(m.about) })),
       h('div', { class: 'kn-bonus' }, line(m.bonus, 'div')),
     );
     card.style.animationDelay = `${0.25 + i * 0.7}s`;
@@ -75,8 +75,7 @@ export function createCartMarkers(battle: BattleApi, toScreen: ToScreen): CartMa
   const markers = new Map<number, Marker>();
   const banners = new LossBanners();
   const bannerKk = h('div', { class: 'kk' });
-  const bannerRu = h('div', { class: 'ru' });
-  const banner = h('div', { class: 'kn-loss', role: 'status', 'aria-live': 'assertive' }, bannerKk, bannerRu);
+  const banner = h('div', { class: 'kn-loss', role: 'status', 'aria-live': 'assertive' }, bannerKk);
   root.append(banner);
 
   const showBanner = () => {
@@ -85,8 +84,7 @@ export function createCartMarkers(battle: BattleApi, toScreen: ToScreen): CartMa
       banner.classList.remove('show');
       return;
     }
-    bannerKk.textContent = KNOWLEDGE_LOST[k].kk;
-    bannerRu.textContent = KNOWLEDGE_LOST[k].ru;
+    bannerKk.textContent = t(KNOWLEDGE_LOST[k]);
     // Перезапуск анимации появления.
     banner.classList.remove('show');
     void banner.offsetWidth;
@@ -106,7 +104,7 @@ export function createCartMarkers(battle: BattleApi, toScreen: ToScreen): CartMa
     const fill = h('div', { class: 'cart-hp-fill' });
     const el = h(
       'div',
-      { class: 'cart-marker', title: `${MASTER[k].who.kk} — ${KNOWLEDGE_NAME[k].ru}` },
+      { class: 'cart-marker', title: `${t(MASTER[k].who)} — ${t(KNOWLEDGE_NAME[k])}` },
       icon(k, 'cart-icon'),
       h('div', { class: 'cart-hp' }, fill),
     );

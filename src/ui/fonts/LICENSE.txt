@@ -1,0 +1,12 @@
+PT Serif (Regular, Bold) and PT Sans (Regular, Bold)
+Copyright (c) ParaType Ltd.
+License: ParaType Free Font License (PTFL)
+
+Files in this directory:
+- PTSerif-Regular.ttf
+- PTSerif-Bold.ttf
+- PTSans-Regular.ttf
+- PTSans-Bold.ttf
+
+Note: Fonts were copied from local macOS system fonts for offline use (supporting Kazakh Cyrillic: ә ғ қ ң ө ұ ү һ і).
+Before final submission, attach/verify the official full text of the ParaType Free Font License from https://company.paratype.com/pt-sans-pt-serif.

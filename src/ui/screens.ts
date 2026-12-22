@@ -1,33 +1,58 @@
 import { emit } from '../core/events';
-import type { BattleApi, Building, Progress, SceneId } from '../core/types';
+import type { BattleApi, Building, Progress, SceneId, SquadKind, SquadState } from '../core/types';
 import { music } from '../audio/music';
 import { sfx } from '../audio/audio';
+import { voices } from '../audio/voices';
 import type { Flow, FlowView } from '../story/flow';
-import { FLOW } from '../story/texts';
+import { FLOW, INTRO_UI } from '../story/texts';
 import { createCamp } from './camp';
-import { button, h, line } from './dom';
+import { button, createLangToggle, h, line } from './dom';
 import { createCredits, createFinale } from './finale';
-import { createHints } from './hints';
+import { createHints, type HintsView } from './hints';
 import { Hud } from './hud';
+import { t } from './i18n';
 import { createIntro } from './intro';
 import { createCartMarkers, createKnowledgeCards, createKnowledgeResult, type ToScreen } from './knowledge';
 import { createMenu } from './menu';
 import { decoratePanel } from './ornament';
+import { createProclamation } from './proclamation';
 import type { Steppe } from './steppe';
 
-/** Сцены с боем — в них панель боя. 2.1 (ставка) и 2.3 (провозглашение) — свои экраны в И7 и позже. */
+/** Сцены с боем — в них панель боя. 2.1 (ставка) и 2.3 (провозглашение) — свои экраны. */
 const BATTLE_SCENES: readonly SceneId[] = ['1.1', '1.2', '2.2', '2.4'];
+const sceneBadge = (scene: SceneId): string => `${t(INTRO_UI.scene)} ${scene}`;
+const ROLE_PRIORITY: Record<SquadKind, number> = { batyr: 3, spear: 2, archer: 1 };
+
+function pickLeadRole(squads: readonly SquadState[], ids: readonly number[]): SquadKind | null {
+  const idSet = new Set(ids);
+  let best: SquadKind | null = null;
+  for (const s of squads) {
+    if (s.side !== 'khanate' || s.mode === 'dead' || !idSet.has(s.id)) continue;
+    if (!best || ROLE_PRIORITY[s.kind] > ROLE_PRIORITY[best]) best = s.kind;
+  }
+  return best;
+}
 
 export interface ScreensDeps {
   root: HTMLElement;
   steppe: Steppe;
-  makeBattle(): BattleApi;
+  makeBattle(scene: SceneId): BattleApi;
   /** true — бой ещё заглушка, показываем кнопки «Победа» / «Поражение». */
   stubButtons: boolean;
+  /** Для конкретной сцены: true — реальный бой (кнопки-заглушки не нужны). */
+  isRealBattle?: (scene: SceneId) => boolean;
+  /** true — работает 3D-мир, 2D-степь за экранами не нужна. */
+  hasWorld?: boolean;
   /** WorldApi.showBuilding Участника 1; пока мира нет — заглушка. */
   showBuilding(building: Building): void;
   /** WorldApi.toScreen Участника 1; пока мира нет — простая проекция. */
   toScreen: ToScreen;
+  /** Хуки жизненного цикла для стыковки с 3D-миром и управлением боем. */
+  onEnterScene?: (scene: SceneId, progress: Progress) => void;
+  onBattleMount?: (scene: SceneId, battle: BattleApi, layer: HTMLElement, hints: HintsView | null) => void;
+  onMenu?: () => void;
+  onUnmount?: () => void;
+  onLangRefreshRetreat?: (layer: HTMLElement) => void;
 }
 
 interface Extra {
@@ -35,33 +60,87 @@ interface Extra {
   destroy(): void;
 }
 
+type CurrentScreen =
+  | { kind: 'menu'; canContinue: boolean }
+  | { kind: 'credits'; onBack: () => void }
+  | { kind: 'intro'; scene: SceneId; progress: Progress }
+  | { kind: 'knowledgeCards' }
+  | { kind: 'play'; scene: SceneId; progress: Progress }
+  | { kind: 'result'; scene: SceneId; progress: Progress }
+  | { kind: 'defeat'; scene: SceneId; progress: Progress }
+  | { kind: 'finale'; progress: Progress };
+
 /** Экраны поверх мира. Реализует FlowView: Flow решает, что показать, здесь — как. */
 export class Screens implements FlowView {
   flow!: Flow;
   battle: BattleApi | null = null;
   hud: Hud | null = null;
   private readonly badge = h('div', { class: 'scene-badge' });
-  /** Пропуск текущего шага вступления (клавиша в main.ts). */
   private introSkip: (() => void) | null = null;
-  /** Подсказки, метки повозок — обновляются каждый кадр. */
+  private introDestroy: (() => void) | null = null;
   private extras: Extra[] = [];
+  private current: CurrentScreen | null = null;
+  private campBuildings: Building[] = [];
+  private proclamationElapsed = 0;
 
   constructor(private readonly deps: ScreensDeps) {}
 
-  private mount(el: HTMLElement, sceneLabel: string): void {
+  private mount(el: HTMLElement, sceneLabel: string, showCornerLang = true): void {
+    this.deps.onUnmount?.();
+    this.introDestroy?.();
+    this.introDestroy = null;
     this.battle = null;
     this.hud = null;
     this.introSkip = null;
+    sfx.setPaused(false);
+    music.setPaused(false);
+    voices.setPaused(false);
     for (const x of this.extras) x.destroy();
     this.extras = [];
-    // Пока нет мира Участника 1, степь — фон для всех экранов.
-    this.deps.steppe.start();
-    this.deps.root.replaceChildren(el, this.badge);
+    if (!this.deps.hasWorld) this.deps.steppe.start();
+    const children: HTMLElement[] = [el, this.badge];
+    if (showCornerLang) children.push(createLangToggle('lang-toggle corner-lang'));
+    this.deps.root.replaceChildren(...children);
     this.badge.textContent = sceneLabel;
   }
 
+  private bindHudHooks(hud: Hud, battle: BattleApi, hints: HintsView | null): void {
+    hud.onPause = (p) => {
+      sfx.setPaused(p);
+      music.setPaused(p);
+      voices.setPaused(p);
+    };
+    hud.onSelect = (ids, source) => {
+      hints?.notify('select');
+      if (source === 'card' || source === 'world') {
+        const role = pickLeadRole(battle.squads(), ids);
+        if (role) voices.speak(role, 'select');
+      }
+    };
+    hud.onSelectAll = () => {
+      voices.speak('khan', 'all');
+    };
+  }
+
+  private renderStubControls(scene: SceneId, layer: HTMLElement): void {
+    const isReal = this.deps.isRealBattle?.(scene) ?? false;
+    if ((this.deps.stubButtons && !isReal) || !BATTLE_SCENES.includes(scene)) {
+      const win = button(BATTLE_SCENES.includes(scene) ? FLOW.victory : FLOW.next, () =>
+        emit({ type: 'victory', scene }),
+        'btn small',
+      );
+      const row = h('div', { class: 'row' }, win);
+      if (BATTLE_SCENES.includes(scene)) row.append(button(FLOW.defeatStub, () => emit({ type: 'defeat', scene }), 'btn small danger'));
+      layer.append(
+        h('div', { class: 'stub-controls' }, row, h('div', { class: 'note', text: `${t(FLOW.stubNote)} · ${t(FLOW.skipNext)}` })),
+      );
+    }
+  }
+
   showMenu(canContinue: boolean): void {
+    this.current = { kind: 'menu', canContinue };
     music.play('menu');
+    this.deps.onMenu?.();
     this.mount(
       createMenu(canContinue, {
         start: () => this.flow.startNew(),
@@ -70,34 +149,40 @@ export class Screens implements FlowView {
         onMuteChange: (muted) => {
           music.setMuted(muted);
           sfx.setMuted(muted);
+          voices.setMuted(muted);
         },
       }),
       '',
+      false,
     );
   }
 
   showCredits(onBack: () => void): void {
+    this.current = { kind: 'credits', onBack };
     this.mount(createCredits(onBack), '');
   }
 
   showIntro(scene: SceneId, progress: Progress): void {
+    this.current = { kind: 'intro', scene, progress };
+    this.deps.onEnterScene?.(scene, progress);
+    voices.init();
     const intro = createIntro({
       scene,
       progress,
-      // Перед 1.2 — карточки: кто едет в повозках (И5).
       onDone: () => (scene === '1.2' ? this.showKnowledgeCards() : this.flow.beginPlay()),
     });
-    this.mount(intro.el, `Сахна ${scene}`);
+    this.mount(intro.el, sceneBadge(scene));
     this.introSkip = () => intro.skip();
+    this.introDestroy = () => intro.destroy();
   }
 
   private showKnowledgeCards(): void {
+    this.current = { kind: 'knowledgeCards' };
     const cards = createKnowledgeCards(() => this.flow.beginPlay());
-    this.mount(cards.el, 'Сахна 1.2');
+    this.mount(cards.el, sceneBadge('1.2'));
     this.introSkip = () => cards.skip();
   }
 
-  /** Клавиша во время вступления. false — вступления нет. */
   skipIntro(): boolean {
     if (!this.introSkip) return false;
     this.introSkip();
@@ -105,65 +190,151 @@ export class Screens implements FlowView {
   }
 
   update(dt: number): void {
+    if (this.current?.kind === 'play' && this.current.scene === '2.3') {
+      this.proclamationElapsed += dt;
+    }
     for (const x of this.extras) x.update(dt);
-    sfx.update(dt, this.battle?.squads() ?? []);
+    const squads = this.battle?.squads() ?? [];
+    sfx.update(dt, squads);
+    voices.update(dt, squads);
   }
 
   showPlay(scene: SceneId, progress: Progress): void {
+    this.current = { kind: 'play', scene, progress };
+    this.campBuildings = [...progress.buildings];
+    this.proclamationElapsed = 0;
     const layer = h('div', { class: 'layer' });
     if (BATTLE_SCENES.includes(scene)) {
-      const battle = this.deps.makeBattle();
+      const battle = this.deps.makeBattle(scene);
       battle.start(scene, progress);
       const hud = new Hud(battle, scene, progress);
       layer.append(hud.el);
-      this.mount(layer, `Сахна ${scene}`);
+      this.mount(layer, sceneBadge(scene));
       this.battle = battle;
       this.hud = hud;
-      hud.onPause = (p) => sfx.setPaused(p);
       const hints = createHints(scene);
       if (hints) {
         layer.append(hints.el);
         this.extras.push(hints);
-        hud.onSelect = () => hints.notify('select');
       }
+      this.bindHudHooks(hud, battle, hints);
       if (scene === '1.2') {
         const markers = createCartMarkers(battle, this.deps.toScreen);
         layer.prepend(markers.el);
         this.extras.push(markers);
       }
+      this.deps.onBattleMount?.(scene, battle, layer, hints);
     } else if (scene === '2.1') {
       layer.append(
         createCamp({
           progress,
+          initialBuildings: this.campBuildings,
           showBuilding: (b) => this.deps.showBuilding(b),
-          onDone: (buildings) => {
-            this.flow.victory({ buildings });
-            emit({ type: 'victory', scene });
-          },
+          onChange: (b) => { this.campBuildings = b; },
+          onDone: (buildings) => this.flow.victory({ buildings }),
         }),
       );
-      this.mount(layer, `Сахна ${scene}`);
+      this.mount(layer, sceneBadge(scene));
+      return;
+    } else if (scene === '2.3') {
+      const proclamation = createProclamation(() => emit({ type: 'victory', scene: '2.3' }));
+      layer.append(proclamation.el);
+      this.mount(layer, sceneBadge(scene));
+      this.extras.push(proclamation);
       return;
     } else {
-      this.mount(layer, `Сахна ${scene}`);
+      this.mount(layer, sceneBadge(scene));
     }
 
-    if (this.deps.stubButtons || !BATTLE_SCENES.includes(scene)) {
-      const win = button(BATTLE_SCENES.includes(scene) ? FLOW.victory : FLOW.next, () =>
-        emit({ type: 'victory', scene }),
-        'btn small',
-      );
-      const row = h('div', { class: 'row' }, win);
-      if (BATTLE_SCENES.includes(scene)) row.append(button(FLOW.defeatStub, () => emit({ type: 'defeat', scene }), 'btn small danger'));
-      layer.append(
-        h('div', { class: 'stub-controls' }, row, h('div', { class: 'note', text: `${FLOW.stubNote.ru} · N — дальше` })),
-      );
+    this.renderStubControls(scene, layer);
+  }
+
+  /** Перерисовка текущего экрана при смене языка без потери боя и прогресса. */
+  refreshLanguage(): void {
+    const cur = this.current;
+    if (!cur) return;
+    switch (cur.kind) {
+      case 'menu':
+        this.showMenu(cur.canContinue);
+        break;
+      case 'credits':
+        this.showCredits(cur.onBack);
+        break;
+      case 'intro': {
+        const intro = createIntro({
+          scene: cur.scene,
+          progress: cur.progress,
+          onDone: () => (cur.scene === '1.2' ? this.showKnowledgeCards() : this.flow.beginPlay()),
+        });
+        this.mount(intro.el, sceneBadge(cur.scene));
+        this.introSkip = () => intro.skip();
+        this.introDestroy = () => intro.destroy();
+        break;
+      }
+      case 'knowledgeCards':
+        this.showKnowledgeCards();
+        break;
+      case 'result':
+        this.showResult(cur.scene, cur.progress);
+        break;
+      case 'defeat':
+        this.showDefeat(cur.scene, cur.progress);
+        break;
+      case 'finale':
+        this.showFinale(cur.progress);
+        break;
+      case 'play': {
+        const layer = h('div', { class: 'layer' });
+        if (BATTLE_SCENES.includes(cur.scene) && this.battle) {
+          const battle = this.battle;
+          const prevPaused = this.hud?.paused ?? false;
+          const hud = new Hud(battle, cur.scene, cur.progress);
+          for (const x of this.extras) x.destroy();
+          this.extras = [];
+          layer.append(hud.el);
+          this.hud = hud;
+          const hints = createHints(cur.scene);
+          if (hints) {
+            layer.append(hints.el);
+            this.extras.push(hints);
+          }
+          this.bindHudHooks(hud, battle, hints);
+          if (prevPaused) hud.setPaused(true);
+          if (cur.scene === '1.2') {
+            const markers = createCartMarkers(battle, this.deps.toScreen);
+            layer.prepend(markers.el);
+            this.extras.push(markers);
+          }
+          this.deps.onLangRefreshRetreat?.(layer);
+          this.renderStubControls(cur.scene, layer);
+          this.badge.textContent = sceneBadge(cur.scene);
+          this.deps.root.replaceChildren(layer, this.badge, createLangToggle('lang-toggle corner-lang'));
+        } else if (cur.scene === '2.1') {
+          layer.append(
+            createCamp({
+              progress: cur.progress,
+              initialBuildings: this.campBuildings,
+              showBuilding: (b) => this.deps.showBuilding(b),
+              onChange: (b) => { this.campBuildings = b; },
+              onDone: (buildings) => this.flow.victory({ buildings }),
+            }),
+          );
+          this.mount(layer, sceneBadge(cur.scene));
+        } else if (cur.scene === '2.3') {
+          const proclamation = createProclamation(() => emit({ type: 'victory', scene: '2.3' }), this.proclamationElapsed);
+          layer.append(proclamation.el);
+          this.mount(layer, sceneBadge(cur.scene));
+          this.extras.push(proclamation);
+        }
+        break;
+      }
     }
   }
 
   showResult(scene: SceneId, progress: Progress): void {
+    this.current = { kind: 'result', scene, progress };
     if (scene === '1.2') {
-      this.mount(createKnowledgeResult(progress, () => this.flow.next()), 'Сахна 1.2');
+      this.mount(createKnowledgeResult(progress, () => this.flow.next()), sceneBadge('1.2'));
       return;
     }
     const panel = decoratePanel(
@@ -172,30 +343,32 @@ export class Screens implements FlowView {
         {},
         h('div', { class: 'scene-no', text: scene }),
         line(FLOW.sceneDone, 'div'),
-        progress.peopleSaved ? h('div', { class: 'ru', text: `${FLOW.people.kk} / ${FLOW.people.ru}: ${progress.peopleSaved}` }) : null,
+        progress.peopleSaved ? h('div', { class: 'ru', text: `${t(FLOW.people)}: ${progress.peopleSaved}` }) : null,
         button(FLOW.next, () => this.flow.next()),
       ),
     );
     panel.children[1]?.classList.add('big');
-    this.mount(h('div', { class: 'screen' }, panel), `Сахна ${scene}`);
+    this.mount(h('div', { class: 'screen' }, panel), sceneBadge(scene));
   }
 
-  showDefeat(scene: SceneId, _progress: Progress): void {
+  showDefeat(scene: SceneId, progress: Progress): void {
+    this.current = { kind: 'defeat', scene, progress };
     const panel = decoratePanel(
       h('div', {}, h('div', { class: 'big' }, line(FLOW.defeat, 'div')), button(FLOW.retry, () => this.flow.retry())),
     );
-    this.mount(h('div', { class: 'screen' }, panel), `Сахна ${scene}`);
+    this.mount(h('div', { class: 'screen' }, panel), sceneBadge(scene));
   }
 
   /** Экран итогов (И8). */
   showFinale(progress: Progress): void {
+    this.current = { kind: 'finale', progress };
     this.mount(
       createFinale({
         progress,
         onPlayAgain: () => this.flow.playAgain(),
         onCredits: () => this.showCredits(() => this.showFinale(progress)),
       }),
-      'Сахна 2.5',
+      sceneBadge('2.5'),
     );
   }
 }

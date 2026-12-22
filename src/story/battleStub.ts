@@ -8,7 +8,11 @@ import { CART_MAX_HEALTH } from './knowledge';
  */
 const KINDS: SquadKind[] = ['archer', 'spear', 'batyr'];
 const HP: Record<SquadKind, number> = { archer: 40, spear: 70, batyr: 60 };
-const COOLDOWN: Record<AbilityName, number> = { uran: 40, feint: 50, kui: 45 };
+/**
+ * Полная перезарядка приёмов (ТЗ §5).
+ * ВНИМАНИЕ: для `kui` в ТЗ числа нет — 45 с временное значение до согласования с У2.
+ */
+export const ABILITY_COOLDOWN: Record<AbilityName, number> = { uran: 40, feint: 50, kui: 45 };
 const PER_SQUAD = 20;
 
 /**
@@ -72,7 +76,7 @@ export class BattleStub implements BattleApi {
     this.eventClock = 0;
     this.finished = false;
     this.queueCharge = null;
-    const boost = 1 + 0.2 * progress.retries;
+    const boost = progress.retries > 0 ? 1.2 : 1;
     this.maxHp.clear();
     this.list = ownSquadKinds(scene, progress).map((kind, i) => {
       const s = squad(i + 1, kind, 'khanate', boost);
@@ -103,7 +107,7 @@ export class BattleStub implements BattleApi {
   }
   useAbility(name: AbilityName): boolean {
     if (this.cds[name] > 0 || this.paused) return false;
-    this.cds[name] = COOLDOWN[name];
+    this.cds[name] = ABILITY_COOLDOWN[name];
     emit({ type: 'ability', name });
     return true;
   }

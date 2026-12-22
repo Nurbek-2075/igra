@@ -32,7 +32,7 @@ export const CARAVAN_START = -165
 export const CARAVAN_END = 165
 export const CART_GAP = 16
 export const CARAVAN_KNOWLEDGE = ['kui', 'shezhire', 'craft'] as const
-export const PURSUIT_MIN_DISTANCE = 48
+export const PURSUIT_MIN_DISTANCE = 72
 export const CARAVAN_SQUADS = [
   ['archer', 'khanate', -128, -14],
   ['spear', 'khanate', -146, 14],

@@ -7,7 +7,9 @@ export interface Line {
 }
 
 export const MENU = {
-  title: { kk: '1465 — Қазақ хандығы', ru: '1465 — Казахское ханство' },
+  title: { kk: 'Ұлы Көш: 1465', ru: 'Великое Кочевье: 1465' },
+  name: { kk: 'Ұлы Көш', ru: 'Великое Кочевье' },
+  subtitle: { kk: 'Қазақ хандығы', ru: 'Казахское ханство' },
   slogan: { kk: 'Бабалар аманаты — ұрпақ мұрасы', ru: 'Завет предков — наследие потомков' },
   start: { kk: 'Ойынды бастау', ru: 'Начать игру' },
   continue: { kk: 'Жалғастыру', ru: 'Продолжить' },
@@ -130,6 +132,7 @@ export const FLOW = {
   defeat: { kk: 'Шайқас әлі біткен жоқ. Қайта бастаңыз.', ru: 'Битва ещё не окончена. Начните снова.' },
   sceneDone: { kk: 'Сахна аяқталды', ru: 'Сцена пройдена' },
   stubNote: { kk: 'Уақытша батырмалар — шайқас әлі жоқ', ru: 'Временные кнопки, пока нет боя' },
+  skipNext: { kk: 'N — әрі қарай', ru: 'N — дальше' },
   skipHint: { kk: 'Өткізу — кез келген перне', ru: 'Пропустить — любая клавиша' },
   savedTitle: { kk: 'Сақталған білім', ru: 'Сохранённые знания' },
   people: { kk: 'Құтқарылған адамдар', ru: 'Спасено людей' },
@@ -148,15 +151,36 @@ export const KNOWLEDGE_LOST: Record<Knowledge, Line> = {
 };
 
 export const SQUAD_NAME: Record<SquadKind, Line> = {
-  archer: { kk: 'Садақшылар', ru: 'Лучники' },
-  spear: { kk: 'Найзагерлер', ru: 'Копейщики' },
-  batyr: { kk: 'Батырлар', ru: 'Тяжёлая конница' },
+  archer: { kk: 'Сұр мергендер', ru: 'Степные стрелки' },
+  spear: { kk: 'Сүңгілі найзагерлер', ru: 'Копейная дружина' },
+  batyr: { kk: 'Ақсауыт нөкерлер', ru: 'Степные нукеры' },
+};
+
+export const SQUAD_DESC: Record<SquadKind, Line> = {
+  archer: {
+    kk: 'Садақты дәл көздейтін салт және жаяу мергендер, жау шебін алыстан сиретеді',
+    ru: 'Меткие конные и пешие лучники степи, поражающие строй на расстоянии',
+  },
+  spear: {
+    kk: 'Ұзын сүңгі ұстаған берік жаяу шеп, жау атты әскерін тоқтатады',
+    ru: 'Стойкая пехота с длинными копьями, останавливающая вражескую конницу',
+  },
+  batyr: {
+    kk: 'Қапталды жарып өтетін ауыр сауытты хан жасағы',
+    ru: 'Тяжёлая панцирная конница ханской дружины, сокрушающая фланги',
+  },
 };
 
 export const ABILITY_NAME: Record<AbilityName, Line> = {
-  uran: { kk: 'Ұран', ru: '+25% урона на 10 с' },
-  feint: { kk: 'Жалған шегініс', ru: 'Ложное отступление' },
-  kui: { kk: 'Күй', ru: 'Дух восстанавливается быстрее' },
+  uran: { kk: 'Ұран', ru: 'Уран' },
+  feint: { kk: 'Жалған шегініс', ru: 'Ложный отход' },
+  kui: { kk: 'Күй', ru: 'Кюй' },
+};
+
+export const ABILITY_DESC: Record<AbilityName, Line> = {
+  uran: { kk: '10 секундқа +25% зақым', ru: '+25% урона на 10 с' },
+  feint: { kk: 'Жауды алдап, шегініп шабуылдау', ru: 'Ложное отступление' },
+  kui: { kk: 'Рух тезірек қалпына келеді', ru: 'Дух восстанавливается быстрее' },
 };
 
 export const HUD = {
@@ -165,6 +189,13 @@ export const HUD = {
   paused: { kk: 'Үзіліс', ru: 'Пауза' },
   all: { kk: 'Барлығы', ru: 'Все' },
   locked: { kk: 'Білім жоғалды', ru: 'Знание утрачено' },
+} satisfies Record<string, Line>;
+
+/** Реплики боя (ТЗ §19). */
+export const BATTLE_CALLOUT = {
+  retreat: { kk: 'Туға қарай шегініңіз!', ru: 'Отступайте к знамени!' },
+  retreatHint: { kk: 'Туға қарай шегініңіз — бір жасақ жеткілікті.', ru: 'Отступайте к знамени — достаточно одного отряда.' },
+  retreatAll: { kk: 'Бәрі туға!', ru: 'Всем к знамени' },
 } satisfies Record<string, Line>;
 
 /* ===== Акт 2: ставка (И7) ===== */
@@ -206,7 +237,7 @@ export const MASTER: Record<Knowledge, { who: Line; about: Line; teaches: Line; 
       ru: 'Играет кюи на домбре. В кюе хранятся история и печаль народа.',
     },
     teaches: { kk: 'Балаларға күй үйретеді', ru: 'Учит детей кюю' },
-    bonus: { kk: 'Финалда: «Күй» — рух 15 секунд тезірек қалпына келеді', ru: 'В финале: «Күй» — 15 секунд дух восстанавливается быстрее' },
+    bonus: { kk: 'Финалда: «Күй» — рух 15 секунд тезірек қалпына келеді', ru: 'В финале: «Кюй» — 15 секунд дух восстанавливается быстрее' },
   },
   shezhire: {
     who: { kk: 'Ақсақал', ru: 'Аксакал' },
@@ -228,17 +259,31 @@ export const MASTER: Record<Knowledge, { who: Line; about: Line; teaches: Line; 
   },
 };
 
-/** Экран «Авторлар / Авторы» — ТЗ §22, текст обязателен по лицензии. */
+/** Экран «Авторлар» / «Авторы» — ТЗ §22, текст обязателен по лицензии. */
+const CREDITS_RU = [
+  '3D-модели, текстуры и анимации: Wildfire Games (0 A.D.), http://www.wildfiregames.com/',
+  'Модели кочевников, юрт и повозок: The Council of Modders, Fallen Empire Studio, Scion Development (Terra Magna).',
+  'Лицензия: Creative Commons Attribution-ShareAlike 3.0, http://creativecommons.org/licenses/by-sa/3.0/',
+  'Модели изменены командой «1465 — Казахское ханство»: перекрашены и переведены в GLB. Изменённые модели доступны под той же лицензией.',
+  'Шрифты PT Serif и PT Sans: ParaType, ParaType Free Font License.',
+  'Музыка: сгенерирована кодом в игре (синтез в реальном времени, Web Audio), без сторонних записей.',
+];
+const CREDITS_KK = [
+  '3D-модельдер, текстуралар және анимациялар: Wildfire Games (0 A.D.), http://www.wildfiregames.com/',
+  'Көшпенділер, киіз үй және арба модельдері: The Council of Modders, Fallen Empire Studio, Scion Development (Terra Magna).',
+  'Лицензия: Creative Commons Attribution-ShareAlike 3.0, http://creativecommons.org/licenses/by-sa/3.0/',
+  'Модельдерді «1465 — Қазақ хандығы» командасы өңдеді: боялып, GLB пішіміне аударылды. Өңделген модельдер сол лицензиямен қолжетімді.',
+  'PT Serif және PT Sans қаріптері: ParaType, ParaType Free Font License.',
+  'Музыка: ойын ішінде кодпен жасалған (Web Audio, нақты уақыттағы синтез), сыртқы жазбалар жоқ.',
+];
+
 export const CREDITS = {
   title: { kk: 'Авторлар', ru: 'Авторы' },
-  lines: [
-    '3D-модели, текстуры и анимации: Wildfire Games (0 A.D.), http://www.wildfiregames.com/',
-    'Модели кочевников, юрт и повозок: The Council of Modders, Fallen Empire Studio, Scion Development (Terra Magna).',
-    'Лицензия: Creative Commons Attribution-ShareAlike 3.0, http://creativecommons.org/licenses/by-sa/3.0/',
-    'Модели изменены командой «1465 — Қазақ хандығы»: перекрашены и переведены в GLB. Изменённые модели доступны под той же лицензией.',
-    'Шрифты PT Serif и PT Sans: ParaType, ParaType Free Font License.',
-    'Музыка: сгенерирована кодом в игре (Web Audio), своя запись.',
-  ],
+  lines: CREDITS_RU,
+  linesByLang: {
+    ru: CREDITS_RU,
+    kk: CREDITS_KK,
+  },
   team: { kk: 'Команда', ru: 'Команда' },
 } as const;
 
