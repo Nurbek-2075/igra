@@ -1,8 +1,9 @@
 import type { CameraView, GameEvent, WorldApi } from '../core/types'
 import type { BattleController } from './battle'
 import { bindControls } from './orders'
-import { BANNER, MAP_HALF_SIZE } from './balance'
+import { BANNER, CARAVAN_END, MAP_HALF_SIZE } from './balance'
 import { mountDefensePanel } from './scenes/defensePanel'
+import { mountCaravanPanel } from './scenes/caravanPanel'
 
 // Временное поле до подключения М1. Прямое и обратное преобразования используют одну камеру.
 export function mountPreview(root: HTMLElement, battle: BattleController,
@@ -67,7 +68,8 @@ export function mountPreview(root: HTMLElement, battle: BattleController,
     },
   }
   const controls = bindControls(canvas, battle, world)
-  let defense: (() => void) | undefined
+  const defense = mountDefensePanel(root, battle, subscribe, () => controls.reset())
+  const caravan = mountCaravanPanel(root, battle, subscribe, () => controls.reset({ x: -120, z: 0, distance: 120, yaw: 0 }), controls.focus)
   battle.setVisibility((x,z) => {
     const dx = x - view.x, dz = z - view.z
     const c = Math.cos(view.yaw), s = Math.sin(view.yaw)
@@ -79,7 +81,6 @@ export function mountPreview(root: HTMLElement, battle: BattleController,
     const titles = { sceneStart: 'Сцена', victory: 'Победа', defeat: 'Поражение' }
     status.textContent = titles[event.type] + ' · ' + event.scene
     if (event.type !== 'sceneStart') return
-    if (!defense && event.scene === '1.1') defense = mountDefensePanel(root, battle, subscribe, controls.reset)
     markers.splice(0).forEach(el => el.remove())
   })
   if (import.meta.env.DEV) window.addEventListener('keydown', e => {
@@ -89,7 +90,8 @@ export function mountPreview(root: HTMLElement, battle: BattleController,
   })
 
   return (dt: number) => {
-    defense?.()
+    defense()
+    caravan()
     controls.update(dt)
     const w = canvas.clientWidth, h = canvas.clientHeight
     if (!w || !h) return
@@ -120,6 +122,27 @@ export function mountPreview(root: HTMLElement, battle: BattleController,
       ctx.strokeStyle = '#ffd270'
       ctx.lineWidth = 3 / scale
       ctx.stroke()
+    }
+    const carts = battle.carts()
+    if (carts.length > 0) {
+      ctx.strokeStyle = '#78d29c88'
+      ctx.lineWidth = 3 / scale
+      ctx.beginPath()
+      ctx.moveTo(CARAVAN_END, -40)
+      ctx.lineTo(CARAVAN_END, 40)
+      ctx.stroke()
+      const names = { kui: 'Күй', shezhire: 'Шежіре', craft: 'Қолөнер' }
+      ctx.font = `${12 / scale}px system-ui`
+      ctx.textAlign = 'center'
+      for (const cart of carts) {
+        ctx.fillStyle = cart.status === 'lost' ? '#8c3b35' : cart.status === 'saved' ? '#4aa973' : '#d6a456'
+        ctx.fillRect(cart.x - 4, cart.z - 2.5, 8, 5)
+        ctx.strokeStyle = '#fff3d6'
+        ctx.lineWidth = 1 / scale
+        ctx.strokeRect(cart.x - 4, cart.z - 2.5, 8, 5)
+        ctx.fillStyle = '#fff3d6'
+        ctx.fillText(names[cart.carries] + ' ' + Math.ceil(cart.health), cart.x, cart.z - 4.5)
+      }
     }
     const mark = controls.mark()
     if (mark) {

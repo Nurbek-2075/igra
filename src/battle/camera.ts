@@ -22,7 +22,8 @@ export function zoom(v: CameraView, delta: number, limits: Pick<CameraSetup, 'mi
 }
 
 export function cameraControls(field: HTMLElement, world: Pick<WorldApi, 'setCamera'>, signal: AbortSignal, setup?: CameraSetup) {
-  const view: CameraView = setup ? { ...setup.start } : { x: 0, z: 0, distance: CAMERA.initial, yaw: 0 }
+  let home: CameraView = setup ? { ...setup.start } : { x: 0, z: 0, distance: CAMERA.initial, yaw: 0 }
+  const view: CameraView = { ...home }
   const keys = new Set<string>()
   let edgeX = 0, edgeZ = 0
   const clear = () => { edgeX = edgeZ = 0 }
@@ -43,10 +44,11 @@ export function cameraControls(field: HTMLElement, world: Pick<WorldApi, 'setCam
   const axis = (a: string, b: string) => Number(keys.has(a)) - Number(keys.has(b))
   world.setCamera(view)
   return {
-    reset() {
+    reset(nextStart?: CameraView) {
+      if (nextStart) home = { ...nextStart }
       keys.clear()
       clear()
-      Object.assign(view, setup?.start ?? { x: 0, z: 0, distance: CAMERA.initial, yaw: 0 })
+      Object.assign(view, home)
       world.setCamera(view)
     },
     focus(x: number, z: number) {

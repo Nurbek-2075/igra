@@ -5,8 +5,9 @@ import { START_VIEW } from '../world/cameraPaths'
 import type { BattleController } from './battle'
 import { bindControls } from './orders'
 import { createKhanBanner } from '../models/banners'
-import { BANNER } from './balance'
+import { BANNER, CARAVAN_END } from './balance'
 import { mountDefensePanel } from './scenes/defensePanel'
+import { mountCaravanPanel } from './scenes/caravanPanel'
 
 // Кольцо повторяет рельеф по обеим кромкам, в том числе на склоне.
 function groundRing(world: WorldApi) {
@@ -61,24 +62,26 @@ export async function mountBattlefield(root: HTMLElement, canvas: HTMLCanvasElem
   const world = createWorld(canvas)
   world.setMood(scene.startsWith('1.') ? 1 : 2)
   await world.ready
-  const start = START_VIEW[scene.startsWith('1.') ? '1.1' : '2.4']
   const aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight)
+  const startView = (id: SceneId) => {
+    const base = START_VIEW[id]
+    return { ...base, distance: Math.min(MAX_DISTANCE, Math.max(base.distance, 144 / aspect)) }
+  }
   const controls = bindControls(canvas, battle, world, {
-    start: { ...start, distance: Math.min(MAX_DISTANCE, Math.max(start.distance, 144 / aspect)) },
+    start: startView(scene),
     min: MIN_DISTANCE, max: MAX_DISTANCE,
   })
   const rings = Array.from({ length: 8 }, () => groundRing(world))
   const marker = groundRing(world)
   battle.setVisibility((x, z) => world.toScreen(x, z).visible)
-  const defense = scene === '1.1' ? mountDefensePanel(root, battle, subscribe, controls.reset) : null
-  const banner = defense ? createKhanBanner('#12789a', '#ffda73') : null
-  const rally = defense ? groundRing(world) : null
-  if (banner) {
-    banner.position.set(BANNER.x, world.heightAt(BANNER.x, BANNER.z), BANNER.z)
-    banner.scale.setScalar(1.45)
-    banner.visible = false
-    world.scene.add(banner)
-  }
+  const defense = mountDefensePanel(root, battle, subscribe, () => controls.reset(startView('1.1')))
+  const caravan = mountCaravanPanel(root, battle, subscribe, () => controls.reset(startView('1.2')), controls.focus)
+  const banner = createKhanBanner('#12789a', '#ffda73')
+  const rally = groundRing(world)
+  banner.position.set(BANNER.x, world.heightAt(BANNER.x, BANNER.z), BANNER.z)
+  banner.scale.setScalar(1.45)
+  banner.visible = false
+  world.scene.add(banner)
   const buttons = new Map<number, HTMLButtonElement>()
   const titles = { archer: 'Садақшылар', spear: 'Найзагерлер', batyr: 'Батырлар' }
   pause.disabled = false
@@ -89,9 +92,11 @@ export async function mountBattlefield(root: HTMLElement, canvas: HTMLCanvasElem
     const title = { sceneStart: 'Қазақ хандығы', victory: 'Победа', defeat: 'Поражение' }
     status.textContent = '1465　·　' + title[event.type] + '　/　' + event.scene
     if (event.type === 'sceneStart') {
+      world.setMood(event.scene.startsWith('1.') ? 1 : 2)
+      controls.reset(startView(event.scene))
       pause.disabled = false
-      if (banner) banner.visible = false
-      rally?.hide()
+      banner.visible = false
+      rally.hide()
       buttons.clear()
       bar.replaceChildren()
     } else {
@@ -105,11 +110,20 @@ export async function mountBattlefield(root: HTMLElement, canvas: HTMLCanvasElem
   })
 
   return (dt: number) => {
-    defense?.()
-    if (banner && !banner.visible && battle.defense()?.retreat) {
-      banner.visible = true
-      rally?.place(BANNER.x, BANNER.z, BANNER.radius)
-      controls.focus(BANNER.x, BANNER.z / 2)
+    defense()
+    caravan()
+    if (battle.defense()?.retreat) {
+      if (!banner.visible) {
+        banner.visible = true
+        rally.place(BANNER.x, BANNER.z, BANNER.radius)
+        controls.focus(BANNER.x, BANNER.z / 2)
+      }
+    } else if (battle.caravan()) {
+      banner.visible = false
+      rally.place(CARAVAN_END, 0, 10)
+    } else {
+      banner.visible = false
+      rally.hide()
     }
     controls.update(dt)
     const units = battle.squads()

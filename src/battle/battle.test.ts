@@ -75,7 +75,7 @@ describe('Б1', () => {
     battle.moveTo({ x: 0, z: 0 })
     battle.finish('victory')
     battle.finish('defeat')
-    battle.start('1.2', { ...progress, scene: '1.2' })
+    battle.start('1.1', { ...progress, scene: '1.1' })
     expect(battle.squads()[0]).toMatchObject({ mode: 'idle', x: -32, z: 22, targetId: null })
     battle.update(1)
     expect(battle.squads()[0]).toMatchObject({ mode: 'fight', x: -32, z: 22, targetId: 4 })
@@ -83,8 +83,8 @@ describe('Б1', () => {
     expect(events).toEqual([
       { type: 'sceneStart', scene: '1.1' },
       { type: 'victory', scene: '1.1' },
-      { type: 'sceneStart', scene: '1.2' },
-      { type: 'defeat', scene: '1.2' },
+      { type: 'sceneStart', scene: '1.1' },
+      { type: 'defeat', scene: '1.1' },
     ])
   })
 })

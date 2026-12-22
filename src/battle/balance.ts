@@ -26,6 +26,24 @@ export const REINFORCEMENTS = [
   { at: 60, kinds: ['spear', 'spear', 'batyr'] },
 ] as const
 
+export const CART_HP = 300
+export const CART_SPEED = 3
+export const CARAVAN_START = -165
+export const CARAVAN_END = 165
+export const CART_GAP = 16
+export const CARAVAN_KNOWLEDGE = ['kui', 'shezhire', 'craft'] as const
+export const PURSUIT_MIN_DISTANCE = 48
+export const CARAVAN_SQUADS = [
+  ['archer', 'khanate', -128, -14],
+  ['spear', 'khanate', -146, 14],
+  ['batyr', 'khanate', -116, 12],
+] as const
+export const PURSUIT_WAVES = [
+  { at: 15, kinds: ['spear'] },
+  { at: 50, kinds: ['batyr'] },
+  { at: 80, kinds: ['spear', 'batyr'] },
+] as const
+
 export const stats = {
   archer: { hp: 40, speed: 14, damage: 3, range: 50 },
   spear:  { hp: 70, speed: 6, damage: 4, range: 3 },

@@ -1,4 +1,4 @@
-import type { SquadState } from '../core/types'
+import type { CartState, SquadState } from '../core/types'
 import {
   ADVANTAGE, ENEMY_HP, FLEE_TICKS, MAP_HALF_SIZE, MAX_MORALE,
   MORALE_LOSS_PER_PERCENT, RALLY_MORALE, RECOVERY_PER_SECOND, SOLDIERS,
@@ -7,6 +7,7 @@ import {
 
 const distance = (a: SquadState, b: SquadState) => Math.hypot(a.x - b.x, a.z - b.z)
 const clamp = (x: number) => Math.max(-MAP_HALF_SIZE, Math.min(MAP_HALF_SIZE, x))
+const emptyTargets: ReadonlyMap<number, number> = new Map()
 
 function nearest(unit: SquadState, units: readonly SquadState[]) {
   let target: SquadState | undefined
@@ -31,10 +32,14 @@ export function createCombat(allyHp = 1) {
   const fleeing = new Map<number, number>()
   const nextSearch = new Map<number, number>()
   const hits = new Map<number, Incoming>()
+  const cartHits = new Map<number, number>()
   let tick = 0
 
-  return function step(units: readonly SquadState[], attacks: ReadonlyMap<number, number>) {
+  return function step(units: readonly SquadState[], attacks: ReadonlyMap<number, number>,
+    carts: readonly CartState[] = [], cartTargets: ReadonlyMap<number, number> = emptyTargets): number[] {
     hits.clear()
+    cartHits.clear()
+    const lostCartIds: number[] = []
     for (const u of units) {
       if (u.mode !== 'flee') continue
       const travel = stats[u.kind].speed / TICKS_PER_SECOND
@@ -45,6 +50,23 @@ export function createCombat(allyHp = 1) {
     // Сначала фиксируем все удары по составу войск на начало шага.
     for (const u of units) {
       if (u.mode === 'dead' || u.mode === 'flee' || u.mode === 'move') continue
+      if (u.side === 'enemy') {
+        const cartId = cartTargets.get(u.id)
+        if (cartId !== undefined) {
+          const cart = carts.find(c => c.id === cartId && c.status === 'moving')
+          if (cart && Math.hypot(cart.x - u.x, cart.z - u.z) <= stats[u.kind].range + 1e-9) {
+            u.mode = 'fight'
+            u.targetId = null
+            u.facing = Math.atan2(cart.x - u.x, cart.z - u.z)
+            const damage = stats[u.kind].damage * u.alive / TICKS_PER_SECOND
+            cartHits.set(cart.id, (cartHits.get(cart.id) ?? 0) + damage)
+          } else {
+            u.targetId = null
+            u.mode = 'idle'
+          }
+          continue
+        }
+      }
       let target: SquadState | undefined
       if (u.side === 'enemy') {
         target = units.find(v => v.id === u.targetId)
@@ -110,6 +132,18 @@ export function createCombat(allyHp = 1) {
         u.morale = Math.min(MAX_MORALE, u.morale + RECOVERY_PER_SECOND / TICKS_PER_SECOND)
       }
     }
+    for (const cart of carts) {
+      if (cart.status !== 'moving') continue
+      const damage = cartHits.get(cart.id)
+      if (!damage) continue
+      cart.health = Math.max(0, cart.health - damage)
+      if (cart.health <= 1e-9) {
+        cart.health = 0
+        cart.status = 'lost'
+        lostCartIds.push(cart.id)
+      }
+    }
     tick++
+    return lostCartIds
   }
 }

@@ -1,4 +1,4 @@
-import type { WorldApi, SquadState } from '../core/types'
+import type { CameraView, WorldApi, SquadState } from '../core/types'
 import type { BattleController } from './battle'
 import { PICK_RADIUS, MARK_DURATION } from './balance'
 import { cameraControls, type CameraSetup } from './camera'
@@ -66,7 +66,7 @@ export function bindControls(field: HTMLElement, battle: BattleController,
   }, { signal })
   return {
     update: camera.update,
-    reset() { mark = null; camera.reset() },
+    reset(nextStart?: CameraView) { mark = null; camera.reset(nextStart) },
     focus: camera.focus,
     mark: () => mark && mark.until > performance.now() ? mark : null,
     dispose: () => lifecycle.abort(),
