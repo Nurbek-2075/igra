@@ -5,6 +5,7 @@ import { START_VIEW } from '../world/cameraPaths'
 import type { BattleController } from './battle'
 import { bindControls } from './orders'
 import { createKhanBanner } from '../models/banners'
+import { createBattleFx } from '../fx/battle'
 import { BANNER, CARAVAN_END } from './balance'
 import { mountDefensePanel } from './scenes/defensePanel'
 
@@ -42,7 +43,8 @@ function groundRing(world: WorldApi) {
  * Поле боя на карте: камера, приказы, круги под отрядами, знамя отхода и цель каравана.
  * Карточки, пауза, таймер, метки повозок и итоги рисует интерфейс Участника 3 (src/ui).
  */
-export function createField(root: HTMLElement, canvas: HTMLCanvasElement, battle: BattleController, world: World) {
+export function createField(root: HTMLElement, canvas: HTMLCanvasElement, battle: BattleController, world: World,
+  subscribe?: (listener: (event: GameEvent) => void) => void) {
   const rings = Array.from({ length: 8 }, () => groundRing(world))
   const marker = groundRing(world)
   const rally = groundRing(world)
@@ -51,6 +53,8 @@ export function createField(root: HTMLElement, canvas: HTMLCanvasElement, battle
   banner.scale.setScalar(1.45)
   banner.visible = false
   world.scene.add(banner)
+  const fx = createBattleFx(world, () => battle.squads())
+  subscribe?.(fx.handleEvent)
   battle.setVisibility((x, z) => world.toScreen(x, z).visible)
 
   let controls: ReturnType<typeof bindControls> | null = null
@@ -71,6 +75,7 @@ export function createField(root: HTMLElement, canvas: HTMLCanvasElement, battle
     for (const ring of [...rings, marker, rally]) ring.hide()
     banner.visible = false
     panel.hidden = true
+    fx.clear()
   }
 
   return {
@@ -113,6 +118,7 @@ export function createField(root: HTMLElement, canvas: HTMLCanvasElement, battle
       const mark = controls.mark()
       if (mark) marker.place(mark.x, mark.z, mark.attack ? 6 : 2, mark.attack)
       else marker.hide()
+      fx.update(battle.isPaused() ? 0 : dt)
     },
   }
 }

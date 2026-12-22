@@ -1,6 +1,9 @@
 import type { BattleApi, GameEvent, Progress, SceneId, SquadKind, SquadState } from '../core/types'
 import { createDefense, type Defense } from './scenes/s11'
 import { createCaravan, type Caravan } from './scenes/s12'
+import { createSkirmish, type Skirmish } from './scenes/s22'
+import { createFinalBattle, type FinalBattle } from './scenes/s24'
+import { createAbilities, type Abilities } from './abilities'
 import { createEnemyAI, separateSquads, spawnWave, type Visible } from './enemyAI'
 import { MAP_HALF_SIZE, RETRY_HP, stats, TICKS_PER_SECOND } from './balance'
 import { caravanSquads, openingSquads } from './scenes'
@@ -8,10 +11,14 @@ import { createCombat } from './combat'
 
 interface Point { x: number; z: number }
 
+const BATTLE_SCENES = new Set<SceneId>(['1.1', '1.2', '2.2', '2.4'])
+
 // Дополнительные команды нужны только управлению и стенду Б1.
 export interface BattleController extends BattleApi {
   defense(): Readonly<Defense> | undefined
   caravan(): Readonly<Caravan> | undefined
+  skirmish(): Readonly<Skirmish> | undefined
+  finalBattle(): Readonly<FinalBattle> | undefined
   setVisibility(test: Visible): void
   retry(): boolean
   moveTo(point: Point): boolean
@@ -31,10 +38,14 @@ export function createBattle(emit: (event: GameEvent) => void): BattleController
   let paused = false
   let ticks = 0
   let run = 0
+  let abilities: Abilities | undefined
   let combat = createCombat()
+  let pendingEvents: GameEvent[] = []
   let think = createEnemyAI()
   let defense: ReturnType<typeof createDefense> | undefined
   let caravan: ReturnType<typeof createCaravan> | undefined
+  let skirmish: ReturnType<typeof createSkirmish> | undefined
+  let finalBattle: ReturnType<typeof createFinalBattle> | undefined
   let retryProgress: Progress | undefined
   let progress: Progress
   let visible: Visible = (x,z) => Math.abs(x) < 70 && Math.abs(z) < 50
@@ -43,7 +54,7 @@ export function createBattle(emit: (event: GameEvent) => void): BattleController
     if (!active) return
     const scene = active
     active = null
-    if (type === 'defeat' && (scene === '1.1' || scene === '1.2')) {
+    if (type === 'defeat' && BATTLE_SCENES.has(scene)) {
       retryProgress = { ...progress, retries: progress.retries + 1 }
     }
     emit({ type, scene })
@@ -51,8 +62,10 @@ export function createBattle(emit: (event: GameEvent) => void): BattleController
 
   function step() {
     const currentRun = run
+    pendingEvents.length = 0
     const carts = caravan?.carts ?? []
     caravan?.advance(units, visible)
+    abilities?.step(units)
     const cartTargets = think(units, carts)
     for (const unit of units) {
       const target = attacks.get(unit.id)
@@ -91,27 +104,47 @@ export function createBattle(emit: (event: GameEvent) => void): BattleController
       if (unit.mode === 'dead' || unit.mode === 'flee') attacks.delete(unit.id)
       if (unit.mode === 'dead') selected.delete(unit.id)
     }
+    for (const event of pendingEvents) {
+      emit(event)
+      if (run !== currentRun || !active) return
+    }
     for (const cartId of lostCarts) {
       caravan?.syncState()
       emit({ type: 'cartLost', cartId })
       if (run !== currentRun || !active) return
     }
-    const result = defense?.step(units, visible) ?? caravan?.outcome()
+    const result =
+      defense?.step(units, visible) ??
+      caravan?.outcome() ??
+      skirmish?.step(units, visible) ??
+      finalBattle?.step(units, visible)
     if (result) finish(result)
   }
 
   return {
     start(scene, initial) {
-      run++
+      const currentRun = ++run
       active = scene
       progress = { ...initial, scene }
       retryProgress = undefined
+      const isBattle = BATTLE_SCENES.has(scene)
+      const allyHp = isBattle && initial.retries > 0 ? RETRY_HP : 1
       defense = scene === '1.1' ? createDefense(initial.retries) : undefined
       caravan = scene === '1.2' ? createCaravan(initial.retries) : undefined
-      units = scene === '1.2' ? caravanSquads() : openingSquads()
-      const allyHp = (defense || caravan) && initial.retries > 0 ? RETRY_HP : 1
-      for (const u of units) if (u.side === 'khanate') u.health *= allyHp
-      combat = createCombat(allyHp)
+      skirmish = scene === '2.2' ? createSkirmish(progress, allyHp) : undefined
+      finalBattle = scene === '2.4' ? createFinalBattle(progress, allyHp) : undefined
+      if (skirmish) {
+        units = skirmish.initialSquads()
+      } else if (finalBattle) {
+        units = finalBattle.initialSquads()
+      } else {
+        units = scene === '1.2' ? caravanSquads() : openingSquads()
+        for (const u of units) if (u.side === 'khanate') u.health *= allyHp
+      }
+      abilities = createAbilities(initial.saved)
+      combat = createCombat(allyHp, abilities, event => {
+        if (run === currentRun && active) pendingEvents.push(event)
+      })
       think = createEnemyAI()
       selected.clear()
       orders.clear()
@@ -122,6 +155,8 @@ export function createBattle(emit: (event: GameEvent) => void): BattleController
     },
     defense: () => defense?.state,
     caravan: () => caravan?.state,
+    skirmish: () => skirmish?.state,
+    finalBattle: () => finalBattle?.state,
     setVisibility(test) { visible = test },
     retry() {
       if (!retryProgress) return false
@@ -164,9 +199,24 @@ export function createBattle(emit: (event: GameEvent) => void): BattleController
       }
       return accepted
     },
-    // Приёмы появятся в Б8.
-    useAbility: () => false,
-    cooldown: () => 0,
+    useAbility(name) {
+      if (!active || paused || !abilities) return false
+      const result = abilities.use(name, units, selected)
+      if (!result.ok) return false
+      if (result.retreatOrders) {
+        for (const [id, point] of result.retreatOrders) {
+          const unit = units.find(u => u.id === id)
+          if (!unit || unit.mode === 'dead' || unit.mode === 'flee') continue
+          unit.targetId = null
+          attacks.delete(id)
+          orders.set(id, point)
+          unit.mode = 'move'
+        }
+      }
+      emit({ type: 'ability', name })
+      return true
+    },
+    cooldown: name => abilities ? abilities.cooldown(name) : 0,
     setPaused(value) { paused = value },
     update(dt) {
       if (!active || paused || !Number.isFinite(dt) || dt <= 0) return

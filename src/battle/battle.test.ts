@@ -21,8 +21,10 @@ describe('Б1', () => {
     expect(units.map(u => u.health)).toEqual([800, 1400, 1200, 980, 840])
     expect(units.every(u => u.alive === 20 && u.morale === 100)).toBe(true)
     expect(battle.carts()).toEqual([])
-    expect(battle.useAbility('uran')).toBe(false)
-    expect(battle.cooldown('uran')).toBe(0)
+    expect(battle.useAbility('kui')).toBe(false)
+    expect(battle.cooldown('kui')).toBe(0)
+    expect(battle.useAbility('uran')).toBe(true)
+    expect(battle.cooldown('uran')).toBe(40)
   })
 
   it('двигает только выбранных союзников и останавливается точно в цели', () => {
@@ -80,7 +82,7 @@ describe('Б1', () => {
     battle.update(1)
     expect(battle.squads()[0]).toMatchObject({ mode: 'fight', x: -32, z: 22, targetId: 4 })
     battle.finish('defeat')
-    expect(events).toEqual([
+    expect(events.filter(e => 'scene' in e)).toEqual([
       { type: 'sceneStart', scene: '1.1' },
       { type: 'victory', scene: '1.1' },
       { type: 'sceneStart', scene: '1.1' },

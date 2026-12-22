@@ -53,17 +53,16 @@
 | Б5. Битва 1.1 | Готово | `scenes/s11.ts`, `scenes/s11.test.ts` (5 тестов), `scenes/defensePanel.ts` |
 | С1. Сборка 1 (`build-1`) | Готово | Влита в `main` (`60aad20`), тег `build-1`, объединена с `battle` |
 | Б6. Караван 1.2 | Готово | `scenes/s12.ts`, `scenes/s12.test.ts` (9 тестов), `scenes/caravanPanel.ts` (для preview) |
-| Б7. Стычки 2.2 и финал 2.4 | В работе | `scenes/s22.ts`, `scenes/s24.ts` + тесты |
-| Б8. Приёмы и сила знаний | В работе | `abilities.ts`, `abilities.test.ts` (8 сочетаний знаний) |
-| Б9. Стрелы, пыль и искры | В работе | `src/fx/battle/{arrows,dust,sparks,index}.ts` + `fx.test.ts` |
+| Б7. Стычки 2.2 и финал 2.4 | Готово | `scenes/s22.ts`, `scenes/s24.ts` (13 тестов) + интеграция в `battle.ts` |
+| Б8. Приёмы и сила знаний | Готово | `abilities.ts`, `abilities.test.ts` (15 тестов) + `integration.test.ts` (8 сочетаний) |
+| Б9. Стрелы, пыль и искры | Готово | `src/fx/battle/{arrows,dust,sparks,index}.ts` (10 тестов, фиксированные пулы) |
 | Б10. Баги и баланс | В очереди | После С3; менять только `balance.ts`, 3 прохождения каждого боя |
 
 ---
 
 ## 5. Пункты из `СБОРКА-1.md` для Участника 2
 
-- [x] Сцены 1.1 и 1.2: добавлены в `FINISHED` в `src/game.ts`, в 1.2 отряды стартуют около `x = -118..-146`.
+- [x] Сцены 1.1, 1.2, 2.2 и 2.4: добавлены в `FINISHED` в `src/game.ts`, в 1.2 отряды стартуют около `x = -118..-146`.
 - [x] Рог отхода в `defensePanel.ts` проверяет `kh1465.muted` и не звучит при выключенном звуке.
-- [ ] Сцены 2.2 и 2.4: добавить в `FINISHED` после интеграции Б7.
-- [ ] События боя `hit`, `volley`, `charge` (с ограничением частоты) — подключить в `combat.ts`.
-- [ ] Приёмы ханов (`useAbility`, `cooldown`) — подключить после Б8.
+- [x] События боя `hit`, `volley`, `charge` (с ограничением частоты) подключены в `combat.ts` и `battle.ts`.
+- [x] Приёмы ханов (`useAbility`, `cooldown`) подключены в `battle.ts` и `combat.ts`.

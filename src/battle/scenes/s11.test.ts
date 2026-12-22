@@ -87,6 +87,6 @@ it('полный бой без правки отрядов: поражение, 
   expect(b.defense()).toMatchObject({ retreat: true, wave: 3, retries: 1 })
   expect(b.moveTo(BANNER)).toBe(true)
   b.update(30)
-  expect(events.map(e => e.type)).toEqual(['sceneStart', 'defeat', 'sceneStart', 'victory'])
+  expect(events.filter(e => 'scene' in e).map(e => e.type)).toEqual(['sceneStart', 'defeat', 'sceneStart', 'victory'])
   expect(b.retry()).toBe(false)
 })
