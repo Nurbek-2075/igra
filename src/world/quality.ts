@@ -22,6 +22,12 @@ export function applyQuality(world: World, level: number): void {
   // Уровень 0 — максимум: густая трава и тени 4096. Уровни ниже стоят как раньше.
   world.grass.setDensity([1, 0.6, 0.32, 0.14, 0.14][level]);
   world.light.setShadowQuality([4096, 2048, 1024, 1024, 1024][level]);
+  // Резкая фильтрация: земля под углом камеры не размывается.
+  const aniso = Math.min(world.renderer.capabilities.getMaxAnisotropy(), [16, 8, 4, 1, 1][level]);
+  if (world.noise.anisotropy !== aniso) {
+    world.noise.anisotropy = aniso;
+    world.noise.needsUpdate = true;
+  }
   world.setArmyDetail([62, 45, 28, 14, 14][level], [170, 140, 95, 60, 60][level], level < 4 ? 1 : 0.75);
 }
 

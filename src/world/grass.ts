@@ -110,8 +110,8 @@ export class Grass {
           vec3 feather = mix(base * 1.32, mix(${glsl(0xa8a68a)}, ${glsl(0xe6cf94)}, uAct), 0.34 * (1.0 - mk.b));
           vGrass = mix(base * 0.8, feather, aTip * (0.4 + wave * 0.75));
           // Тюльпаны и маки на верхушках редких кустиков, полянами. Только в ближнем слое.
-          float meadow = smoothstep(0.52, 0.74, texture2D(uNoise, root * 0.013 + 0.71).g) * mk.r * (1.0 - mk.b);
-          float flower = ${hole === 0 ? '1.0' : '0.0'} * step(aOffset.w, 0.1 * meadow) * smoothstep(0.55, 1.0, aTip);
+          float meadow = smoothstep(0.44, 0.66, texture2D(uNoise, root * 0.013 + 0.71).g) * mk.r * (1.0 - mk.b);
+          float flower = ${hole === 0 ? '1.0' : '0.6'} * step(aOffset.w, 0.2 * meadow) * smoothstep(0.35, 1.0, aTip);
           vec3 petal = aOffset.z < 0.45 ? ${glsl(0xc8281c)} : (aOffset.z < 0.8 ? ${glsl(0xe8b820)} : ${glsl(0xeee6d6)});
           vGrass = mix(vGrass, petal * mix(0.7, 1.0, uAct), flower);`,
         );

@@ -15,6 +15,12 @@ vec3 steppeColor(vec2 xz, float moisture, sampler2D noiseTex, float act) {
   vec3 lush = mix(${glsl(0x4f6238)}, ${glsl(0x5f8039)}, act);
   vec3 c = mix(dry, olive, smoothstep(0.34, 0.66, big * 0.65 + mid * 0.35));
   c = mix(c, lush, clamp(moisture * (0.65 + mid * 0.7), 0.0, 1.0));
+  // Цветочные поляны, видные издалека: маки, тюльпаны, шалфей. В дождь 1457 года приглушены.
+  float patchy = texture2D(noiseTex, xz * 0.014 + 0.31).b * 0.75 + texture2D(noiseTex, xz * 0.07 + 0.13).g * 0.25;
+  float bloom = smoothstep(0.54, 0.68, patchy) * (1.0 - moisture * 0.6);
+  float hue = texture2D(noiseTex, xz * 0.0045 + 0.7).r;
+  vec3 flowers = hue < 0.42 ? ${glsl(0xc2412a)} : (hue < 0.7 ? ${glsl(0xd9b02c)} : ${glsl(0x8e6aa8)});
+  c = mix(c, c * 0.4 + flowers * 0.75, bloom * mix(0.35, 0.7, act));
   return c * (0.82 + mid * 0.36);
 }`;
 
@@ -95,13 +101,22 @@ export function createTerrain(noise: THREE.Texture): THREE.Mesh {
         vec4 mk = texture2D(uMask, vWPos.xz / ${LAND_SIZE.toFixed(1)} + 0.5);
         vec4 fine = texture2D(uNoise, vWPos.xz * 0.16);
         vec4 mid = texture2D(uNoise, vWPos.xz * 0.031);
+        // Мелкие детали только вблизи камеры: комья, камушки, неровности.
+        vec4 micro = texture2D(uNoise, vWPos.xz * 0.93);
+        float near = smoothstep(60.0, 12.0, distance(vWPos, cameraPosition));
         float slope = 1.0 - normalize(vWNormal).y;
         vec3 ground = steppeColor(vWPos.xz, mk.b, uNoise, uAct) * (0.72 + fine.r * 0.5);
+        ground *= 1.0 + (micro.r - 0.5) * 0.22 * near;
+        // На склонах трава темнее: холмы читаются объёмнее.
+        ground *= mix(1.0, 0.84, smoothstep(0.04, 0.26, slope));
 
         // В дождь тропа темнеет, в ней стоят лужи.
         vec3 dirt = mix(${glsl(0x8a6c48)}, ${glsl(0xb0926a)}, fine.g) * mix(0.55, 1.0, uAct);
         float path = clamp(mk.g * 1.35 - fine.b * 0.4, 0.0, 1.0);
         ground = mix(ground, dirt, path);
+        // Камушки: светлые крапины на тропе и где трава реже.
+        float pebble = smoothstep(0.8, 0.86, micro.g) * near * (0.35 + path * 0.65 + (1.0 - mk.r) * 0.4);
+        ground = mix(ground, mix(${glsl(0x9a948a)}, ${glsl(0xc9c2b4)}, micro.b), clamp(pebble, 0.0, 1.0));
         gPuddle = (1.0 - uAct) * smoothstep(0.53, 0.6, mid.b * 0.7 + fine.r * 0.3) * (0.35 + path * 0.65) * step(slope, 0.02);
 
         vec3 shore = mix(${glsl(0x77705f)}, ${glsl(0xa89c82)}, fine.a);
@@ -109,8 +124,15 @@ export function createTerrain(noise: THREE.Texture): THREE.Mesh {
 
         float strata = texture2D(uNoise, vec2(vWPos.y * 0.03 + mid.r * 0.5, (vWPos.x + vWPos.z) * 0.004)).g;
         vec3 rock = mix(${glsl(0x5a585c)}, ${glsl(0x8f857b)}, strata * 0.75 + fine.r * 0.3);
+        // Слои породы: тёплые и холодные полосы по высоте, тёмные трещины.
+        float bands = sin(vWPos.y * 0.42 + mid.r * 7.0 + fine.g * 1.5) * 0.5 + 0.5;
+        rock *= mix(vec3(0.9, 0.92, 0.98), vec3(1.08, 1.02, 0.94), bands);
+        rock *= 0.78 + 0.32 * smoothstep(0.18, 0.55, fine.r + micro.r * 0.25);
         gRock = smoothstep(0.13, 0.28, slope + (mid.g - 0.5) * 0.16) * smoothstep(9.0, 20.0, vWPos.y);
         gRock = max(gRock, smoothstep(52.0, 82.0, vWPos.y + mid.b * 22.0));
+        // Осыпи у подножий: серый гравий на средних склонах.
+        float scree = smoothstep(0.08, 0.18, slope) * smoothstep(0.34, 0.2, slope) * smoothstep(4.0, 12.0, vWPos.y) * smoothstep(60.0, 30.0, vWPos.y);
+        ground = mix(ground, mix(${glsl(0x6e6a63)}, ${glsl(0xa49a8c)}, fine.g) * (0.85 + micro.r * 0.3), scree * 0.55 * (1.0 - gRock));
         ground = mix(ground, rock, gRock);
 
         float snowLine = vWPos.y + (mid.r - 0.5) * 40.0 + (fine.b - 0.5) * 10.0;
@@ -122,7 +144,7 @@ export function createTerrain(noise: THREE.Texture): THREE.Mesh {
       .replace(
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>
-        vec2 bump = (fine.ba - 0.5) * (0.35 + gRock * 1.1) + (mid.ba - 0.5) * (0.12 + gRock * 1.4);
+        vec2 bump = (fine.ba - 0.5) * (0.35 + gRock * 1.1) + (mid.ba - 0.5) * (0.12 + gRock * 1.4) + (micro.ba - 0.5) * 0.45 * near;
         normal = normalize(normal + (viewMatrix * vec4(bump.x, 0.0, bump.y, 0.0)).xyz * (1.0 - gSnow * 0.6) * (1.0 - gPuddle));`,
       );
   };

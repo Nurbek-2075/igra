@@ -130,5 +130,27 @@ export function createFlora(): THREE.Group {
     bushes.push({ x, y: heightAt(x, z) - 0.25, z, scale: 1.1 + random() * 1.3, tint });
   }
   add(createCrownGeometry(60, 0.55), crown, bushes, true, 0.1);
+
+  // Редкие низкие кусты и камни внутри поля. Середина, где сходятся отряды, дорога каравана и ставка — чистые.
+  const fieldBushes: Spot[] = [];
+  const fieldStones: Spot[] = [];
+  for (let i = 0; i < 20000 && (fieldBushes.length < 70 || fieldStones.length < 160); i++) {
+    const x = (random() - 0.5) * 300;
+    const z = (random() - 0.5) * 300;
+    const e = edgeDistance(x, z);
+    if (e < 40 || e > BATTLE_CLEAR || nearCamp(x, z) || riverDistance(x, z) < 12 || Math.abs(z - Math.sin(x * 0.02) * 5) < 14) continue;
+    const core = Math.abs(x) < 72 && Math.abs(z) < 62;
+    const y = heightAt(x, z);
+    if (!core && fieldBushes.length < 70 && noise2(x * 0.03, z * 0.03, 113) > 0.3) {
+      const tint = new THREE.Color().lerpColors(new THREE.Color(0x6b8546), new THREE.Color(0xa8925a), random() ** 2);
+      fieldBushes.push({ x, y: y - 0.2, z, scale: 0.7 + random() * 0.6, tint });
+    } else if (fieldStones.length < 160 && noise2(x * 0.05, z * 0.05, 127) > 0.25) {
+      const l = 0.75 + random() * 0.3;
+      const big = 0.12 + random() ** 2 * 0.3;
+      fieldStones.push({ x, y: y - big * 0.2, z, scale: big, tint: new THREE.Color(l, l * 0.97, l * 0.92) });
+    }
+  }
+  add(createCrownGeometry(60, 0.55), crown, fieldBushes, true, 0.1);
+  add(createRockGeometry(53), rockMaterial, fieldStones, false, 0.6);
   return group;
 }

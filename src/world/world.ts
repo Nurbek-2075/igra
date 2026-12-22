@@ -52,6 +52,8 @@ export class World implements WorldApi {
 
   readonly light: Light;
   readonly grass: Grass;
+  /** Общая карта шума: земля, трава, небо. Резкость (анизотропию) задаёт уровень графики. */
+  readonly noise: THREE.DataTexture;
   private readonly sky: Sky;
   private readonly columns = new Columns();
   private army: Army | null = null;
@@ -92,7 +94,7 @@ export class World implements WorldApi {
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.post = new Post(this.renderer, this.scene, this.camera);
 
-    const noise = createNoiseTexture();
+    const noise = (this.noise = createNoiseTexture());
     this.light = new Light(this.scene);
     this.sky = new Sky(noise);
     this.grass = new Grass(noise);
