@@ -28,7 +28,7 @@ export class Khans {
     this.group.add(this.crowd.group);
     this.khans = [
       { tint: 0x2b86c4, ground: '#2d86bd', motif: '#f1e4bf' },
-      { tint: 0xd9d2bf, ground: '#efe7d4', motif: FELT.madder },
+      { tint: 0xb98327, ground: '#efe7d4', motif: FELT.madder },
     ].map(({ tint, ground, motif }, i) => {
       const banner = createKhanBanner(ground, motif);
       this.group.add(banner);

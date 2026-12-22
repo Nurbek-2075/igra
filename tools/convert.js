@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { ColladaLoader } from 'three/addons/loaders/ColladaLoader.js';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { drawHorn } from '../src/models/ornament.ts';
+import * as kazakh from './kazakh.js';
 
 const SRC = '/assets-src/';
 /** Метров в одной единице 0 A.D.: конь выходит 1,6 м в холке, воин 1,8 м. */
@@ -88,7 +90,7 @@ class Atlas {
     return r;
   }
   /** cloth — насколько вся ткань принимает цвет войска, 0–1. */
-  async image(file, size, cloth, useAlpha) {
+  async image(file, size, cloth, useAlpha, steel = 0) {
     const r = this.place(...size);
     const src = await pixels(file, size);
     const color = new ImageData(...size);
@@ -96,7 +98,9 @@ class Atlas {
     for (let i = 0; i < src.length; i += 4) {
       const team = useAlpha ? 1 - src[i + 3] / 255 : 0;
       const v = Math.max(cloth, team) * 255;
-      color.data.set([src[i], src[i + 1], src[i + 2], 255], i);
+      // steel: цветная шнуровка доспеха уходит в серое железо, как у кольчуги.
+      const grey = (src[i] * 0.4 + src[i + 1] * 0.45 + src[i + 2] * 0.15) * 1.25;
+      color.data.set([0, 1, 2].map((k) => src[i + k] + (grey * [0.94, 0.99, 1.06][k] - src[i + k]) * steel).concat(255), i);
       mask.data.set([v, v, v, 255], i);
     }
     this.c.putImageData(color, r.x, r.y);
@@ -144,19 +148,26 @@ function projectUv(geometry, r, pick) {
 
 const swatch = (colors) => (c, _m, w, h) => colors.forEach((col, i) => { c.fillStyle = col; c.fillRect(0, (i * h) / colors.length, w, h / colors.length); });
 
+/** Қалқан: кожаный круглый щит с железными бляхами и рогами по кругу. */
 function shieldFace(c, m, w, h) {
   const cx = w / 2;
   const cy = h / 2;
-  const disc = (ctx, r, fill) => { ctx.fillStyle = fill; ctx.beginPath(); ctx.arc(cx, cy, (r * w) / 2, 0, 7); ctx.fill(); };
-  c.fillStyle = '#5c3d26'; c.fillRect(0, 0, w, h);
-  disc(c, 1, '#6b4628'); disc(c, 0.9, '#d8d0c0'); disc(m, 0.9, '#fff');
-  disc(c, 0.62, '#caa14a'); disc(m, 0.62, '#000'); disc(c, 0.56, '#e8e0d0'); disc(m, 0.56, '#fff');
-  c.strokeStyle = '#d8ab4a'; m.strokeStyle = '#000'; c.lineWidth = m.lineWidth = w * 0.035;
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2;
-    for (const ctx of [c, m]) { ctx.beginPath(); ctx.arc(cx + Math.cos(a) * w * 0.38, cy + Math.sin(a) * w * 0.38, w * 0.05, 0, 7); ctx.stroke(); }
+  const disc = (ctx, x, y, r, fill) => { ctx.fillStyle = fill; ctx.beginPath(); ctx.arc(x, y, (r * w) / 2, 0, 7); ctx.fill(); };
+  c.fillStyle = '#4a2f1c'; c.fillRect(0, 0, w, h);
+  disc(c, cx, cy, 1, '#54585c'); disc(c, cx, cy, 0.93, '#5a3921');
+  disc(c, cx, cy, 0.86, '#cfc6b2'); disc(m, cx, cy, 0.86, '#fff');
+  disc(c, cx, cy, 0.4, '#a87a2e'); disc(m, cx, cy, 0.4, '#000'); disc(c, cx, cy, 0.35, '#5a3921');
+  for (let i = 0; i < 4; i++) {
+    for (const [ctx, col] of [[c, '#e8dcc0'], [m, '#000']]) {
+      ctx.save(); ctx.translate(cx, cy); ctx.rotate((i * Math.PI) / 2);
+      drawHorn(ctx, 0, -w * 0.19, w * 0.235, col, 1.25);
+      ctx.restore();
+    }
+    const a = ((i + 0.5) * Math.PI) / 2;
+    disc(c, cx + Math.cos(a) * w * 0.31, cy + Math.sin(a) * w * 0.31, 0.12, '#8d9398');
+    disc(m, cx + Math.cos(a) * w * 0.31, cy + Math.sin(a) * w * 0.31, 0.12, '#000');
   }
-  disc(c, 0.24, '#b9b4a6'); disc(m, 0.24, '#000'); disc(c, 0.12, '#e6e2d6');
+  disc(c, cx, cy, 0.25, '#7e858b'); disc(c, cx - w * 0.02, cy - w * 0.02, 0.13, '#aeb4b8');
 }
 
 /** Чепрак под седлом: виден сверху и сразу показывает, чей это всадник. */
@@ -195,11 +206,8 @@ function clothFace(c, m, w, h) {
     ctx.strokeStyle = ctx === c ? '#d9ab48' : '#000';
     ctx.lineWidth = 7;
     ctx.strokeRect(5, 5, w - 10, h - 10);
-    ctx.lineWidth = 5;
-    for (const x of [0.2, 0.8]) {
-      ctx.beginPath(); ctx.arc(w * x - 9, h / 2, 9, 0.4, 5.6); ctx.stroke();
-      ctx.beginPath(); ctx.arc(w * x + 9, h / 2, 9, -2.7, 2.7); ctx.stroke();
-    }
+    // Рога на обоих боках: ими чепрак смотрит на зрителя.
+    for (const x of [0.17, 0.83]) drawHorn(ctx, w * x, h * 0.88, h * 0.74, ctx === c ? '#e9d9ae' : '#000', 0.95);
   }
 }
 
@@ -281,15 +289,12 @@ function simplify(geometry, target) {
 
 const PARTS = {
   headBeard: { file: 'meshes/props/xion_head_small_beard.dae', texture: ['props/head/xion_a.png', [128, 128], 0, false], bone: 'prop-head' },
-  helmetHide: { file: 'meshes/props/helmet/xion_hide_iron.dae', texture: ['props/helmet/xion_hide_iron.png', [256, 256], 0, false], bone: 'prop-helmet' },
-  helmetLamellar: { file: 'meshes/props/helmet/xion_lamellar.dae', texture: ['props/helmet/xion_lamellar_helmet.png', [256, 256], 0, true], bone: 'prop-helmet' },
-  helmetKhan: { file: 'meshes/props/helmet/xion_cav_helmet.dae', texture: ['props/helmet/xion_cav_helmet.png', [256, 256], 0, false], bone: 'prop-helmet' },
   quiver: { file: 'meshes/props/weap_xion_quiver_cavalry_right.dae', texture: ['props/quivers/xion_quiver.png', [256, 256], 0, false], bone: 'prop-sheath_R' },
   bow: { file: 'meshes/props/weap_xion_bow.dae', paint: [32, 32, swatch(['#6d4322', '#8a5a2c', '#6d4322'])], uv: (p) => [0.5, p.z], bone: 'prop-weapon_bow' },
-  sword: { file: 'meshes/props/weap_xion_sword_a.dae', paint: [32, 128, swatch(['#d9dde2', '#d9dde2', '#cfd4da', '#c9a040', '#4a2c1a'])], uv: (p) => [0.5, p.z], bone: 'prop-weapon_R' },
   spear: { file: 'meshes/props/weap_xion_spear_infantry_a.dae', paint: [32, 256, swatch(['#d4d8dc', '#8a1f1f', '#7a5230', '#7a5230', '#7a5230', '#7a5230', '#7a5230', '#7a5230'])], uv: (p) => [0.5, p.z], bone: 'prop-weapon_R' },
   shieldRound: { file: 'meshes/props/shield/xion_shield_round.dae', paint: [160, 160, shieldFace], uv: (p, s) => (s.y < s.x && s.y < s.z ? [p.x, p.z] : s.x < s.z ? [p.y, p.z] : [p.x, p.y]), bone: 'prop-shield' },
-  shieldWood: { file: 'meshes/props/shield/xion_shield_wood.dae', paint: [160, 160, shieldFace], uv: (p, s) => (s.y < s.x && s.y < s.z ? [p.x, p.z] : s.x < s.z ? [p.y, p.z] : [p.x, p.y]), bone: 'prop-shield' },
+  qalqan: { file: 'meshes/props/shield/xion_shield_round.dae', scale: 1.28, paint: [160, 160, shieldFace], uv: (p) => [p.x, p.z], bone: 'prop-shield' },
+  ...kazakh.PARTS,
 };
 
 const H = 'animation/quadraped/';
@@ -301,28 +306,33 @@ export const UNITS = {
   horse: { horse: 'skeletal/horse_bay_01.png', parts: [], clips: { idle: null, move: null, death: null } },
   archer: {
     body: 'meshes/skeletal/new/m_armor_nomad_b.dae', skin: ['skeletal/xion/advanced_e.png', [256, 256], 0.55, true],
-    horse: 'skeletal/horse_bay_01.png', parts: ['headBeard', 'helmetHide', 'bow', 'quiver'],
+    horse: 'skeletal/horse_bay_01.png', parts: ['headBeard', 'tymaq', 'bow', 'quiver'],
     clips: { idle: R + 'javelin/idle_relax_01.dae', move: R + 'archer/gallop_ready.dae', attack: R + 'archer/attack_ranged_hip.dae', death: R + 'archer/death_01.dae' },
   },
   batyr: {
-    body: 'meshes/skeletal/new/m_armor_nomad_e.dae', skin: ['skeletal/xion/elite_d.png', [256, 256], 0.4, true],
-    horse: 'skeletal/horse_dark_chestnut.png', parts: ['headBeard', 'helmetLamellar', 'sword', 'shieldRound'],
+    body: 'meshes/skeletal/new/m_armor_nomad_e.dae', skin: ['skeletal/xion/elite_d.png', [256, 256], 0.4, true, 0.85],
+    horse: 'skeletal/horse_dark_chestnut.png', parts: ['headBeard', 'dulyga', 'qylysh', 'shieldRound'],
     clips: { idle: R + 'generic/idle_relax_01.dae', move: R + 'generic/gallop_ready.dae', attack: R + 'generic/attack_melee_01.dae', death: R + 'generic/death_01.dae' },
   },
   spear: {
     body: 'meshes/skeletal/new/m_armor_nomad_e.dae', skin: ['skeletal/xion/advanced_e.png', [256, 256], 0.55, true],
-    parts: ['headBeard', 'helmetHide', 'spear', 'shieldWood'],
+    parts: ['headBeard', 'dulyga', 'spear', 'tassel', 'qalqan'],
     clips: { idle: F + 'spearman/idle_relax_shield_01.dae', move: F + 'spearman/run_relax_shield.dae', attack: F + 'spearman/attack_melee_smallshield.dae', death: F + 'death_a.dae' },
   },
   khan: {
-    body: 'meshes/skeletal/new/m_armor_tunic_short.dae', skin: ['skeletal/xion/modu.png', [256, 256], 0.25, true],
-    horse: 'skeletal/horse_gray.png', parts: ['headBeard', 'helmetKhan', 'sword'],
+    body: 'meshes/skeletal/new/m_armor_nomad_b.dae', skin: ['skeletal/xion/modu.png', [256, 256], 0.1, true],
+    horse: 'skeletal/horse_gray.png', parts: ['headBeard', 'muraq', 'shapan', 'qylysh'],
     clips: { idle: R + 'generic/idle_relax_01.dae', move: R + 'generic/gallop_ready.dae', attack: R + 'generic/attack_melee_01.dae', death: R + 'generic/death_01.dae' },
   },
   people: {
     body: 'meshes/skeletal/new/m_armor_nomad_b.dae', skin: ['skeletal/xion/modu.png', [256, 256], 0.75, true],
-    parts: ['headBeard'],
+    parts: ['headBeard', 'qalpaq'],
     clips: { idle: F + 'spearman/idle_relax_shield_01.dae', move: F + 'spearman/run_relax_shield.dae' },
+  },
+  women: {
+    body: 'meshes/skeletal/new/m_armor_nomad_b.dae', skin: ['skeletal/xion/modu.png', [256, 256], 0.75, true],
+    parts: ['headBeard', 'kimeshek', 'skirt'],
+    clips: { idle: F + 'spearman/idle_relax_shield_01.dae' },
   },
 };
 
@@ -374,7 +384,7 @@ export async function convert(name) {
   if (bodyMesh) addSkinned(bodyMesh, 'rider', seatRest, await atlas.image(...unit.skin));
   if (horseMesh) {
     const g = saddleCloth();
-    remapUv(g, atlas.paint(192, 96, clothFace));
+    remapUv(g, atlas.paint(256, 112, clothFace));
     const saddle = horseMesh.skeleton.bones.findIndex((b) => b.name === 'Horse_Spine');
     const j = joint('horse', 'Horse_Spine', horseMesh.skeleton.boneInverses[saddle].clone().invert());
     const n = g.attributes.position.count;
@@ -386,18 +396,22 @@ export async function convert(name) {
 
   for (const id of unit.parts) {
     const part = PARTS[id];
-    const mesh = findMesh(await load(part.file));
+    const mesh = part.file ? findMesh(await load(part.file)) : null;
     const b = bodyMesh.skeleton.bones.findIndex((x) => x.name === part.bone);
     const own = bodyMesh.skeleton.bones[b] ?? (await load(unit.body)).getObjectByName(part.bone);
     const bind = b >= 0 ? bodyMesh.skeleton.boneInverses[b].clone().invert() : own.matrixWorld.clone();
-    const g = strip(mesh.geometry).applyMatrix4(mesh.matrixWorld);
-    if (part.texture) remapUv(g, await atlas.image(...part.texture));
+    // Свои детали строятся кодом сразу с развёрткой, чужие берём из файла.
+    const g = mesh ? strip(mesh.geometry).applyMatrix4(mesh.matrixWorld) : strip(part.make());
+    if (part.scale) g.scale(part.scale, 1, part.scale);
+    if (part.make) remapUv(g, atlas.paint(...part.paint));
+    else if (part.texture) remapUv(g, await atlas.image(...part.texture));
     else projectUv(g, atlas.paint(...part.paint), part.uv);
     const n = g.attributes.position.count;
     const j = joint('rider', part.bone, bind);
     g.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint16Array(n * 4).map((_, i) => (i % 4 ? 0 : j)), 4));
     g.setAttribute('skinWeight', new THREE.BufferAttribute(new Float32Array(n * 4).map((_, i) => (i % 4 ? 0 : 1)), 4));
-    g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(TO_GAME, seatRest).multiply(bind));
+    // rest: деталь уже стоит на своём месте у стоящего человека, а не в осях кости.
+    g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(TO_GAME, seatRest).multiply(part.rest ? new THREE.Matrix4() : bind));
     pieces.push(g);
   }
 

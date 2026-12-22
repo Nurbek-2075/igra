@@ -7,6 +7,7 @@ import { Pennants } from '../models/banners';
 import { pole } from '../models/cart';
 import { Crowd, type Figure } from '../models/crowd';
 import { FELT } from '../models/ornament';
+import { createQazan, createWhiteFelt, Flock } from '../models/steppe';
 import { createYurt, YURT } from '../models/yurt';
 import { CAMP, heightAt, KHAN_HILL } from './height';
 import { seededRandom } from './noise';
@@ -29,8 +30,13 @@ export class Camp {
   private readonly built = new Map<Building, { group: THREE.Group; age: number; putOut?: () => void }>();
   private readonly pennants = new Pennants(20);
   private readonly people: Crowd;
+  private readonly women: Crowd;
   private readonly horses: Crowd;
+  private readonly felt: THREE.Mesh;
+  /** Отара пасётся за ставкой, вторая у подножия гор. */
+  private readonly flock = new Flock([{ x: CAMP.x - 42, z: CAMP.z + 26, count: 34, spread: 13 }, { x: CAMP.x + 36, z: CAMP.z - 22, count: 20, spread: 8 }]);
   private readonly folk: Figure[] = [];
+  private readonly female = new Set<Figure>();
   /** Финал: мастер и его ученики, отдельно по каждому знанию. */
   private readonly classes: Record<Knowledge, Figure[]> = { kui: [], shezhire: [], craft: [] };
   private masters: readonly Knowledge[] = ['kui', 'shezhire', 'craft'];
@@ -38,10 +44,19 @@ export class Camp {
   private readonly flagSpots: { x: number; z: number; color: THREE.Color; of?: Building }[] = [];
   private scene: SceneId = '1.1';
 
-  constructor(units: { people: BakedUnit; horse: BakedUnit }, private readonly smoke: Particles, private readonly fires: Fires) {
+  constructor(units: { people: BakedUnit; women: BakedUnit; horse: BakedUnit }, private readonly smoke: Particles, private readonly fires: Fires) {
     this.people = new Crowd(units.people, 150);
+    this.women = new Crowd(units.women, 90);
     this.horses = new Crowd(units.horse, 12);
-    this.group.add(this.people.group, this.horses.group, this.pennants.group);
+    this.felt = createWhiteFelt(KHAN_HILL.x, KHAN_HILL.z + 1.4, 11, 7);
+    this.group.add(this.people.group, this.women.group, this.horses.group, this.pennants.group, this.flock.mesh, this.felt);
+
+    // Қазан у ханской юрты: огонь горит всегда, пока видна ставка.
+    const pot = { x: CAMP.x - 9.5, z: CAMP.z + 9 };
+    const qazan = createQazan();
+    qazan.position.set(pot.x, heightAt(pot.x, pot.z), pot.z);
+    this.group.add(qazan);
+    this.fires.light(pot.x, heightAt(pot.x, pot.z), pot.z, 0.4);
     this.group.visible = false;
 
     // Большая ханская юрта в центре и семь юрт аула дугой за ней.
@@ -104,6 +119,7 @@ export class Camp {
 
   setScene(scene: SceneId): void {
     this.scene = scene;
+    this.felt.visible = scene === '2.3';
   }
 
   setMasters(saved: readonly Knowledge[]): void {
@@ -116,6 +132,7 @@ export class Camp {
 
   update(dt: number, camera: THREE.Vector3): void {
     if (!this.group.visible) return;
+    this.flock.update(dt);
     for (const b of this.built.values()) {
       b.age = Math.min(1, b.age + dt / 0.9);
       // Лёгкий перелёт за единицу: постройка встаёт с пружиной.
@@ -127,11 +144,13 @@ export class Camp {
     this.pennants.end();
 
     this.people.begin();
+    this.women.begin();
     this.horses.begin();
     const crowd = this.scene === '2.3' ? this.folk : this.scene === '2.5' ? this.masters.flatMap((k) => this.classes[k]) : this.folk.slice(0, 14);
-    for (const p of crowd) this.stand(p, this.people, dt, camera, 55);
+    for (const p of crowd) this.stand(p, this.female.has(p) ? this.women : this.people, dt, camera, 55);
     if (this.built.has('corral')) for (const h of this.herd) this.stand(h, this.horses, dt, camera, 70);
     this.people.end();
+    this.women.end();
     this.horses.end();
   }
 
@@ -173,6 +192,7 @@ export class Camp {
       }
     }
     this.folk.sort(() => r() - 0.5);
+    this.folk.forEach((p, i) => { if (i % 5 < 2) this.female.add(p); });
     // Финал: три мастера, вокруг каждого ученики.
     (['kui', 'shezhire', 'craft'] as const).forEach((knowledge, g) => {
       const group = this.classes[knowledge];

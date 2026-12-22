@@ -74,7 +74,13 @@ export function createKhanBanner(ground: string, motif: string): THREE.Group {
   add(new THREE.CylinderGeometry(0.05, 0.075, 7.6, 8).translate(0, 3.8, 0), darkWood);
   add(new THREE.SphereGeometry(0.13, 14, 10).translate(0, 7.65, 0), gold);
   add(new THREE.ConeGeometry(0.07, 0.5, 8).translate(0, 7.98, 0), gold);
-  add(new THREE.ConeGeometry(0.24, 1.05, 12, 1, true).translate(0, 7.05, 0), hair);
+  // Бунчук: девять конских хвостов по кругу под навершием. Девять — знак верховного хана.
+  add(new THREE.CylinderGeometry(0.2, 0.2, 0.05, 14).translate(0, 7.42, 0), gold);
+  const tails = Array.from({ length: 9 }, (_, i) => {
+    const a = (i / 9) * Math.PI * 2;
+    return new THREE.CylinderGeometry(0.035, 0.012, 0.85 + (i % 3) * 0.12, 5).translate(0, -0.45, 0).rotateZ(0.09).rotateY(-a).translate(Math.cos(a) * 0.19, 7.42, Math.sin(a) * 0.19);
+  });
+  add(mergeGeometries(tails), hair);
   add(new THREE.PlaneGeometry(3.2, 2, 26, 8).translate(1.65, 5.6, 0), clothMaterial({ map }, 3.2, 'khan'));
   group.rotation.y = WIND_YAW;
   return group;
