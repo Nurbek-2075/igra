@@ -130,8 +130,10 @@ export async function mountBattlefield(root: HTMLElement, canvas: HTMLCanvasElem
       button.disabled = u.mode === 'dead'
       button.ariaPressed = String(battle.isSelected(u.id))
       const ring = rings[count++]
-      if (battle.isSelected(u.id)) ring.place(u.x, u.z, u.kind === 'spear' ? 5 : 7.5)
-      else ring.hide()
+      if (battle.isSelected(u.id)) {
+        const centre = world.squadCentre(u.id) ?? u
+        ring.place(centre.x, centre.z, u.kind === 'spear' ? 5 : 7.5)
+      } else ring.hide()
     }
     for (let i = count; i < rings.length; i++) rings[i].hide()
     const mark = controls.mark()

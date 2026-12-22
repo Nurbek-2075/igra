@@ -41,6 +41,24 @@ it('ручная цель важнее ближайшей, приказ идти
   expect(a.targetId).not.toBe(far.id)
 })
 
+it('выбор и атака по видимому центру строя не меняют физические координаты', () => {
+  const b = setup()
+  const [ally,,,enemy] = b.squads()
+  const original = { x: ally.x, z: ally.z }
+  const friend = { x: 1, z: 6 }, foe = { x: 1, z: -6 }
+  const view = {
+    squadCentre(id: number) {
+      return id === ally.id ? friend : id === enemy.id ? foe : null
+    },
+  }
+  expect(issueOrder(b, friend, view)).toBe('select')
+  expect(b.isSelected(ally.id)).toBe(true)
+  expect(issueOrder(b, foe, view)).toBe('attack')
+  expect(ally).toMatchObject({ ...original, targetId: enemy.id })
+  expect(issueOrder(b, b.squads()[1], view)).toBe('select')
+  expect(b.isSelected(2)).toBe(true)
+})
+
 it('группа, пауза, сброс и защита от выбора врага', () => {
   const b = setup()
   selectByKey(b, 'KeyA')

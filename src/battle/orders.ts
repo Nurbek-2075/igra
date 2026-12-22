@@ -4,14 +4,16 @@ import { PICK_RADIUS, MARK_DURATION } from './balance'
 import { cameraControls, type CameraSetup } from './camera'
 
 type Point = { x: number; z: number }
+type FormationView = { squadCentre?(id: number): Point | null }
 export type OrderMark = Point & { attack: boolean; until: number }
 
-export function issueOrder(battle: BattleController, point: Point) {
+export function issueOrder(battle: BattleController, point: Point, view?: FormationView) {
   let nearest: SquadState | undefined
   let best = PICK_RADIUS
   for (const u of battle.squads()) {
     if (u.mode === 'dead') continue
-    const d = Math.hypot(u.x - point.x, u.z - point.z)
+    const centre = view?.squadCentre?.(u.id) ?? u
+    const d = Math.hypot(centre.x - point.x, centre.z - point.z)
     if (d <= best) {
       nearest = u
       best = d
@@ -35,7 +37,7 @@ export function selectByKey(battle: BattleController, code: string) {
 }
 
 export function bindControls(field: HTMLElement, battle: BattleController,
-  world: Pick<WorldApi, 'setCamera' | 'pickGround'>, setup?: CameraSetup) {
+  world: Pick<WorldApi, 'setCamera' | 'pickGround'> & FormationView, setup?: CameraSetup) {
   const lifecycle = new AbortController()
   const { signal } = lifecycle
   const camera = cameraControls(field, world, signal, setup)
@@ -45,7 +47,7 @@ export function bindControls(field: HTMLElement, battle: BattleController,
     if (e.target !== field || !e.isPrimary || (e.button !== 0 && e.button !== 2)) return
     const point = world.pickGround(e.clientX, e.clientY)
     if (!point) return
-    const action = issueOrder(battle, point)
+    const action = issueOrder(battle, point, world)
     if (action === 'move' || action === 'attack') {
       mark = { ...point, attack: action === 'attack', until: performance.now() + MARK_DURATION }
     }
