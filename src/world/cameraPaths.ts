@@ -6,7 +6,7 @@ import { CAMP, heightAt, KHAN_HILL } from './height';
 export const START_VIEW: Record<SceneId, CameraView> = {
   '1.1': { x: 0, z: 8, distance: 74, yaw: 0 },
   '1.2': { x: -118, z: 6, distance: 66, yaw: -0.35 },
-  '2.1': { x: CAMP.x, z: CAMP.z + 9, distance: 62, yaw: 0.1 },
+  '2.1': { x: CAMP.x, z: CAMP.z + 38, distance: 80, yaw: 0.08 },
   '2.2': { x: 0, z: 10, distance: 74, yaw: 0 },
   '2.3': { x: KHAN_HILL.x, z: KHAN_HILL.z + 18, distance: 58, yaw: 0.3 },
   '2.4': { x: 0, z: 14, distance: 84, yaw: 0 },
