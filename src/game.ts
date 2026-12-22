@@ -11,6 +11,7 @@ import { sfx } from './audio/audio'
 import { music } from './audio/music'
 import { createBattle } from './battle/battle'
 import { createField } from './battle/battlefield'
+import { createPrologue } from './prologue/prologue'
 import { Flow, savedFromCarts } from './story/flow'
 import { safeStore } from './story/progress'
 import { FLOW } from './story/texts'
@@ -30,6 +31,12 @@ export function startGame(app: HTMLElement, canvas: HTMLCanvasElement, first: Sc
   // Раньше мира и приказов: клавиша, закрывшая вступление, не должна заодно поставить паузу.
   window.addEventListener('keydown', e => {
     if (e.metaKey || e.ctrlKey || e.altKey) return
+    if (prologue.playing) {
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      if (!e.repeat) prologue.skip()
+      return
+    }
     if (e.code === 'KeyN') {
       if (!e.repeat) flow.skip()
     } else if (flow.phase === 'intro' && e.code !== 'Tab') {
@@ -69,6 +76,18 @@ export function startGame(app: HTMLElement, canvas: HTMLCanvasElement, first: Sc
   })
   const flow: Flow = new Flow(screens, safeStore(() => window.localStorage), safeStore(() => window.sessionStorage))
   screens.flow = flow
+
+  // Новая игра начинается с пролога. «Жалғастыру» и ссылка `?scene=` идут сразу в сцену.
+  const prologue = createPrologue(app)
+  const startNew = flow.startNew.bind(flow)
+  flow.startNew = () => {
+    if (prologue.playing) return
+    music.setMuted(true)
+    void prologue.play(isMuted()).then(() => {
+      startNew()
+      music.setMuted(isMuted())
+    })
+  }
 
   on('sceneStart', e => music.play(e.scene))
   on('ability', e => { if (e.name === 'kui') music.kuiPhrase() })
@@ -144,6 +163,8 @@ export function startGame(app: HTMLElement, canvas: HTMLCanvasElement, first: Sc
   loop(elapsed => {
     const dt = Math.min(elapsed, 0.25)
     clock += dt
+    // Под роликом мира не видно: видеокарта свободна для него.
+    if (prologue.playing) return
     arrange()
     // Во время пролёта панелей нет и время боя стоит.
     const flying = world.flying && (flow.phase === 'play' || flow.phase === 'finale')
