@@ -1,6 +1,6 @@
 import type { AbilityName, Knowledge, SceneId, SquadKind } from '../core/types';
 
-/** Все тексты игры лежат только здесь. kk — крупно, ru — под ним. Черновик по ТЗ §19, вычитка в И10. */
+/** Все тексты игры лежат только здесь. kk — крупно, ru — под ним. */
 export interface Line {
   kk: string;
   ru: string;

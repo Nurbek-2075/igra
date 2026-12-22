@@ -52,6 +52,7 @@ export function ownSquadKinds(scene: SceneId, p: Progress): SquadKind[] {
 
 export class BattleStub implements BattleApi {
   private list: SquadState[] = [];
+  private maxHp = new Map<number, number>();
   private cartList: CartState[] = [];
   private cds: Record<AbilityName, number> = { uran: 0, feint: 0, kui: 0 };
   private paused = false;
@@ -72,8 +73,17 @@ export class BattleStub implements BattleApi {
     this.finished = false;
     this.queueCharge = null;
     const boost = 1 + 0.2 * progress.retries;
-    this.list = ownSquadKinds(scene, progress).map((kind, i) => squad(i + 1, kind, 'khanate', boost));
-    this.list.push(squad(100, 'batyr', 'enemy', 1), squad(101, 'archer', 'enemy', 1));
+    this.maxHp.clear();
+    this.list = ownSquadKinds(scene, progress).map((kind, i) => {
+      const s = squad(i + 1, kind, 'khanate', boost);
+      this.maxHp.set(s.id, s.health);
+      return s;
+    });
+    const enemy1 = squad(100, 'batyr', 'enemy', 1);
+    const enemy2 = squad(101, 'archer', 'enemy', 1);
+    this.maxHp.set(enemy1.id, enemy1.health);
+    this.maxHp.set(enemy2.id, enemy2.health);
+    this.list.push(enemy1, enemy2);
     this.cartList =
       scene === '1.2'
         ? CART_START.map((c, i) => ({
@@ -94,6 +104,7 @@ export class BattleStub implements BattleApi {
   useAbility(name: AbilityName): boolean {
     if (this.cds[name] > 0 || this.paused) return false;
     this.cds[name] = COOLDOWN[name];
+    emit({ type: 'ability', name });
     return true;
   }
   cooldown(name: AbilityName): number {
@@ -113,7 +124,7 @@ export class BattleStub implements BattleApi {
       const fighting = Math.sin(this.t * 0.4 + i) > 0;
       s.mode = s.mode === 'flee' && s.morale < 40 ? 'flee' : fighting ? 'fight' : 'idle';
       if (fighting) {
-        const max = HP[s.kind] * PER_SQUAD;
+        const max = this.maxHp.get(s.id) ?? HP[s.kind] * PER_SQUAD;
         s.health = Math.max(0, s.health - dt * max * 0.004);
         s.alive = Math.min(PER_SQUAD, Math.ceil((s.health / max) * PER_SQUAD));
         s.morale = Math.max(0, s.morale - dt * 4);

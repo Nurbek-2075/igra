@@ -136,7 +136,10 @@ export class Screens implements FlowView {
         createCamp({
           progress,
           showBuilding: (b) => this.deps.showBuilding(b),
-          onDone: (buildings) => this.flow.victory({ buildings }),
+          onDone: (buildings) => {
+            this.flow.victory({ buildings });
+            emit({ type: 'victory', scene });
+          },
         }),
       );
       this.mount(layer, `Сахна ${scene}`);
