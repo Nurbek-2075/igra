@@ -66,7 +66,7 @@ export class World implements WorldApi {
   private readonly quality = new QualityGuard();
   private flight: { path: CameraFlight; done: () => void } | null = null;
   private act: 1 | 2 = 1;
-  private readonly pending: Building[] = [];
+  private pending: Building[] = [];
   private sceneId: SceneId = '1.1';
   private masters: readonly Knowledge[] = ['kui', 'shezhire', 'craft'];
   private shake = 0;
@@ -244,6 +244,17 @@ export class World implements WorldApi {
   showBuilding(building: Building): void {
     if (this.camp) this.camp.show(building);
     else this.pending.push(building);
+  }
+
+  /** Ставка целиком: стоят ровно эти постройки. Нужна при новой игре и после обновления страницы. */
+  setBuildings(buildings: readonly Building[]): void {
+    if (this.camp) this.camp.setBuildings(buildings);
+    else this.pending = [...buildings];
+  }
+
+  /** Закончить пролёт сразу: камера встаёт в начальный вид сцены. */
+  skipFlight(): void {
+    this.endFlight();
   }
 
   /** Подробность войска: до какого расстояния полные модели и тени. */

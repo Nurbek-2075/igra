@@ -13,6 +13,9 @@ function prepareHorn() {
   window.addEventListener('pointerdown', unlock)
   window.addEventListener('keydown', unlock)
   return () => {
+    try {
+      if (localStorage.getItem('kh1465.muted') === '1') return
+    } catch { /* без доступа к хранилищу */ }
     if (!audio || audio.state !== 'running') return
     const t = audio.currentTime
     const volume = audio.createGain()
@@ -38,13 +41,16 @@ export function mountDefensePanel(root: HTMLElement, battle: BattleController,
   panel.id = 'defense'
   panel.innerHTML = `
     <style>
-      #defense{position:fixed;top:16px;left:50%;transform:translateX(-50%);text-align:center;
-        padding:10px 22px;background:#101b22ed;border:1px solid #bc955a;color:#fff3d6;
+      #defense{position:fixed;top:78px;left:50%;transform:translateX(-50%);text-align:center;
+        padding:10px 22px 14px;background:rgba(14,12,10,.86);border:1px solid #bc955a;color:#f3e9d2;
         box-shadow:0 5px 18px #080e152b;pointer-events:none;min-width:300px;z-index:2}
-      #defense strong{display:block;color:#ffd481;font:600 14px system-ui;letter-spacing:.08em}
-      #defense p{font:19px Georgia,serif;margin:5px 0 2px}
-      #defense span{color:#e2d8c3;font:13px system-ui}
-      #defense button{display:block;margin:12px auto 0;pointer-events:auto;color:#ffda79;border:1px solid #c39951}
+      #defense strong{display:block;color:#d4a94f;font:600 14px 'Khan Sans',system-ui;letter-spacing:.08em}
+      #defense p{font:700 19px 'Khan Serif',Georgia,serif;margin:5px 0 2px}
+      #defense span{color:#e2d8c3;font:13px 'Khan Sans',system-ui}
+      #defense button{display:block;margin:10px auto 0;padding:9px 22px;pointer-events:auto;cursor:pointer;
+        color:#ffda79;background:#282014;border:1px solid #c39951;font:16px 'Khan Serif',Georgia,serif}
+      #defense button:hover:enabled{border-color:#ffda79;background:#3a2e1b}
+      #defense button:disabled{opacity:.55;cursor:default}
       #defense button[hidden]{display:none}
       #defense.result{top:50%;transform:translate(-50%,-50%);padding:26px 40px;pointer-events:auto}
     </style>

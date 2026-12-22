@@ -1,0 +1,141 @@
+/* ===== Итоги (сцена 2.5) и авторы — И8 ===== */
+.screen.finale {
+  background: radial-gradient(ellipse at center, rgba(10, 8, 6, 0.6), rgba(3, 2, 1, 0.88));
+}
+.screen.finale .panel {
+  width: min(1180px, 94vw);
+  max-height: 96vh;
+  padding: clamp(18px, 3.4vh, 36px) clamp(24px, 3.4vw, 52px);
+  gap: clamp(8px, 1.7vh, 18px);
+  background: rgba(14, 12, 10, 0.9);
+  overflow: hidden;
+}
+.finale .ornament-band { width: 52%; height: 14px; flex: none; }
+
+.finale-title .kk {
+  display: block;
+  font-size: clamp(26px, 4.6vh, 42px);
+  font-weight: 700;
+  color: var(--gold);
+  letter-spacing: 0.06em;
+  line-height: 1.1;
+}
+.finale-title .ru { display: block; font-size: clamp(11px, 1.6vh, 14px); letter-spacing: 0.3em; text-transform: uppercase; margin-top: 2px; }
+
+/* Числа итогов */
+.finale-stats { display: flex; align-items: center; justify-content: center; gap: clamp(20px, 4vw, 56px); }
+.finale-stat { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.finale-num {
+  font-family: var(--serif);
+  font-size: clamp(28px, 5.4vh, 50px);
+  line-height: 1;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 24px rgba(212, 169, 79, 0.35);
+}
+.finale-stat .kk { display: block; font-size: clamp(13px, 1.9vh, 17px); }
+.finale-stat .ru { display: block; font-size: clamp(10px, 1.4vh, 12px); }
+.finale-sep { width: 1px; align-self: stretch; background: linear-gradient(transparent, var(--gold-soft), transparent); }
+
+/* «Дети учатся у спасённых мастеров» */
+.finale-children .kk { display: block; font-size: clamp(16px, 2.6vh, 22px); color: var(--gold); }
+.finale-children .ru { display: block; font-size: clamp(11px, 1.5vh, 13px); }
+
+.finale-places {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: clamp(10px, 1.6vw, 22px);
+  width: 100%;
+}
+.finale-place {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: clamp(4px, 0.9vh, 8px);
+  min-height: clamp(150px, 28vh, 260px);
+  padding: clamp(10px, 2vh, 20px) 12px clamp(8px, 1.4vh, 14px);
+  opacity: 0;
+  animation: finaleRise 0.9s ease-out forwards;
+}
+.finale-place.saved {
+  background: linear-gradient(180deg, rgba(212, 169, 79, 0.13), rgba(212, 169, 79, 0.03) 70%);
+  border: 1px solid var(--gold-soft);
+  box-shadow: inset 0 0 0 4px var(--gold-faint), 0 0 28px rgba(212, 169, 79, 0.12);
+}
+.finale-place.lost {
+  border: 1px dashed rgba(243, 233, 210, 0.28);
+  background: rgba(0, 0, 0, 0.25);
+}
+.finale-icon { width: clamp(30px, 5.6vh, 48px); height: clamp(30px, 5.6vh, 48px); color: var(--gold); flex: none; }
+.finale-icon svg { width: 100%; height: 100%; }
+.finale-place.lost .finale-icon { color: rgba(243, 233, 210, 0.22); }
+
+.finale-who .kk { display: block; font-size: clamp(17px, 2.8vh, 24px); font-weight: 700; }
+.finale-who .ru { display: block; font-size: clamp(11px, 1.5vh, 13px); }
+.finale-teaches .kk { display: block; font-size: clamp(13px, 1.9vh, 16px); color: var(--ink); }
+.finale-teaches .ru { display: block; font-size: clamp(10px, 1.4vh, 12px); }
+.finale-place.lost .finale-who .kk,
+.finale-place.lost .finale-teaches .kk { color: var(--ink-dim); }
+.finale-place.lost .finale-who .ru,
+.finale-place.lost .finale-teaches .ru { opacity: 0.7; }
+.finale-forever { margin-top: auto; }
+.finale-forever .kk { display: block; font-size: clamp(11px, 1.6vh, 14px); color: rgba(184, 67, 47, 0.85); letter-spacing: 0.08em; }
+.finale-forever .ru { display: block; font-size: clamp(9px, 1.3vh, 11px); }
+
+.finale-kids {
+  margin-top: auto;
+  width: clamp(96px, 16vh, 150px);
+  height: auto;
+  color: var(--gold);
+  opacity: 0.75;
+}
+
+/* Финальная фраза */
+.finale-phrase { max-width: 880px; opacity: 0; animation: finaleRise 1.1s ease-out forwards; }
+.finale-phrase .kk { display: block; font-size: clamp(15px, 2.5vh, 22px); line-height: 1.35; font-style: italic; }
+.finale-phrase .ru { display: block; font-size: clamp(11px, 1.6vh, 14px); margin-top: 4px; }
+
+.finale-buttons { opacity: 0; animation: finaleRise 0.8s ease-out forwards; align-items: center; }
+.screen.finale .btn { padding-top: clamp(6px, 1.1vh, 12px); padding-bottom: clamp(6px, 1.1vh, 12px); }
+
+@keyframes finaleRise {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .finale-place, .finale-phrase, .finale-buttons { animation: none; opacity: 1; }
+}
+
+/* Авторы */
+.screen.finale.credits .panel { width: min(860px, 94vw); }
+.credits-lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(6px, 1.2vh, 12px);
+  font-size: clamp(12px, 1.9vh, 15px);
+  line-height: 1.45;
+  color: var(--ink);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* HUD сцены 2.4: значки спасённых знаний под приёмами */
+.hud-knowledge {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  padding-top: 6px;
+  border-top: 1px solid var(--gold-faint);
+}
+.hud-knowledge .kn {
+  width: 18px;
+  height: 18px;
+  color: var(--gold);
+}
+.hud-knowledge .kn svg { width: 100%; height: 100%; }
+.hud-knowledge .kn.lost { opacity: 0.25; }

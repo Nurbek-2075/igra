@@ -44,6 +44,23 @@ export const PURSUIT_WAVES = [
   { at: 80, kinds: ['spear', 'batyr'] },
 ] as const
 
+export const SKIRMISH_ROUNDS = [
+  ['spear'],
+  ['spear', 'batyr'],
+] as const
+export const FINAL_START_ENEMIES = ['spear', 'spear', 'batyr', 'archer'] as const
+export const FINAL_WAVE_AT = 60
+export const FINAL_WAVE_ENEMIES = ['spear', 'batyr', 'archer'] as const
+export const FINAL_VICTORY_LOSS = 0.7
+
+export const ABILITY_COOLDOWN = { uran: 40, feint: 50, kui: 45 } as const
+export const ABILITY_DURATION = { uran: 10, feint: 6, kui: 15 } as const
+export const URAN_DAMAGE = 1.25
+export const FEINT_RETREAT = 40
+export const FEINT_DAMAGE = 1.5
+export const KUI_RECOVERY = 6
+export const CRAFT_DAMAGE_TAKEN = 0.85
+
 export const stats = {
   archer: { hp: 40, speed: 14, damage: 3, range: 50 },
   spear:  { hp: 70, speed: 6, damage: 4, range: 3 },

@@ -1,0 +1,104 @@
+/* ===== Подсказки первого боя — И4 ===== */
+/* Слой не ловит клики: игрок кликает сквозь подсказку по земле и врагу. */
+.hints {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+}
+.hints * { pointer-events: none; }
+
+/* Над карточками отрядов (они внизу, ~94 px), не закрывает центр экрана. */
+.hint-card {
+  position: absolute;
+  left: 50%;
+  bottom: 116px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 22px 10px 16px;
+  max-width: min(520px, 80vw);
+  background: rgba(14, 12, 10, 0.86);
+  animation: hintIn 0.35s ease both;
+}
+.hint-card.panel .corner { width: 18px; height: 18px; }
+
+.hint-step {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--gold-soft);
+  border-radius: 50%;
+  font-family: var(--serif);
+  font-size: 12px;
+  color: var(--gold);
+}
+.hint-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.hint-title .kk { display: block; font-size: 19px; color: var(--gold); line-height: 1.15; }
+.hint-title .ru { display: block; font-size: 12px; }
+.hint-how .kk { font-weight: 400; font-size: 14px; }
+.hint-how .ru { font-size: 12px; }
+.hint-how > div { display: flex; flex-wrap: wrap; column-gap: 8px; }
+
+/* Стрелка-указатель: вниз — на карточки, вверх — на поле боя. */
+.hint-arrow {
+  position: absolute;
+  left: 50%;
+  width: 0;
+  height: 0;
+  border-left: 10px solid transparent;
+  border-right: 10px solid transparent;
+}
+.hint-card.down .hint-arrow {
+  top: 100%;
+  margin-left: -10px;
+  border-top: 12px solid var(--gold);
+  animation: hintBobDown 1s ease-in-out infinite alternate;
+}
+.hint-card.up .hint-arrow {
+  bottom: 100%;
+  margin-left: -10px;
+  border-bottom: 12px solid var(--gold);
+  animation: hintBobUp 1s ease-in-out infinite alternate;
+}
+
+/* Игрок долго не действует — мягкая пульсация. */
+.hint-card.pulse { animation: hintIn 0.35s ease both, hintPulse 1.6s ease-in-out 0.35s infinite; }
+
+.hint-card.praise {
+  padding: 10px 28px;
+  animation: hintPraise 1.8s ease both;
+}
+.hint-card.praise .hint-title { text-align: center; }
+.hint-card.praise .hint-title .kk { font-size: 24px; }
+
+@keyframes hintIn {
+  from { opacity: 0; transform: translate(-50%, 10px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+@keyframes hintPulse {
+  0%, 100% { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), 0 0 0 rgba(212, 169, 79, 0); border-color: var(--gold-soft); }
+  50% { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), 0 0 24px rgba(212, 169, 79, 0.55); border-color: var(--gold); }
+}
+@keyframes hintBobDown {
+  from { transform: translateY(0); }
+  to { transform: translateY(5px); }
+}
+@keyframes hintBobUp {
+  from { transform: translateY(0); }
+  to { transform: translateY(-5px); }
+}
+@keyframes hintPraise {
+  0% { opacity: 0; transform: translate(-50%, 10px) scale(0.95); }
+  15% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  75% { opacity: 1; transform: translate(-50%, 0); }
+  100% { opacity: 0; transform: translate(-50%, -6px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hint-card, .hint-card.pulse, .hint-arrow { animation: none !important; }
+}
