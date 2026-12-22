@@ -22,6 +22,7 @@ import './ui/graphics'
 import { initLang, onLangChange, t } from './ui/i18n'
 import { isMuted } from './ui/menu'
 import { Screens } from './ui/screens'
+import { TUTORIAL_STAGES, type TutorialStage } from './ui/tutorial'
 import type { Steppe } from './ui/steppe'
 import { Vector3 } from 'three'
 import { CAMP, heightAt } from './world/height'
@@ -46,7 +47,10 @@ export function startGame(app: HTMLElement, canvas: HTMLCanvasElement, first: Sc
   initLang()
   const tutStore = safeStore(() => window.localStorage)
   const TUT_KEY = 'kh1465.tutorialDone'
-  let tutorialMode = false
+  const stageParam = new URLSearchParams(window.location.search).get('tutorialStage')
+  const tutorialInitialStage = TUTORIAL_STAGES.find((s): s is TutorialStage => s === stageParam)
+  let tutorialMode = Boolean(tutorialInitialStage)
+  if (tutorialInitialStage) first = '1.1'
   // Раньше мира и приказов: клавиша, закрывшая вступление, не должна заодно поставить паузу.
   window.addEventListener('keydown', e => {
     if (e.metaKey || e.ctrlKey || e.altKey) return
@@ -73,7 +77,7 @@ export function startGame(app: HTMLElement, canvas: HTMLCanvasElement, first: Sc
       if (!inEditable && e.code === 'KeyA') {
         const hasAlive = battle.squads().some(u => u.side === 'khanate' && u.mode !== 'dead')
         if (hasAlive) {
-          queueMicrotask(() => {
+          setTimeout(() => {
             voices.speak('khan', 'all')
             screens.hud?.syncSelection()
             if (screens.tutorial?.active) {
@@ -82,18 +86,18 @@ export function startGame(app: HTMLElement, canvas: HTMLCanvasElement, first: Sc
                 .map(u => u.kind)
               screens.tutorial.notifySelect(kinds, 'all')
             }
-          })
+          }, 0)
         }
       } else if (!inEditable && /^Digit[1-8]$/.test(e.code)) {
         const target = ownSquads(battle.squads())[Number(e.code.slice(-1)) - 1]
         if (target && target.mode !== 'dead') {
-          queueMicrotask(() => {
+          setTimeout(() => {
             if (battle.isSelected(target.id)) {
               voices.speak(target.kind, 'select')
               screens.hud?.syncSelection()
               screens.tutorial?.notifySelect([target.kind], 'world')
             }
-          })
+          }, 0)
         }
       } else if (!inEditable && screens.tutorial?.active) {
         if (/^(Arrow(Up|Down|Left|Right)|Key[QE])$/.test(e.code)) {
@@ -152,6 +156,7 @@ export function startGame(app: HTMLElement, canvas: HTMLCanvasElement, first: Sc
     },
     startWithTutorial: (scene, progress) =>
       scene === '1.1' && (tutorialMode || (progress.retries === 0 && tutStore.getItem(TUT_KEY) !== '1')),
+    tutorialInitialStage,
     onTutorialComplete: () => {
       tutorialMode = false
       tutStore.setItem(TUT_KEY, '1')
@@ -169,7 +174,6 @@ export function startGame(app: HTMLElement, canvas: HTMLCanvasElement, first: Sc
       const enemies = alive.filter(u => u.side !== 'khanate')
       const archer = own.find(u => u.kind === 'archer')
       const spear = own.find(u => u.kind === 'spear')
-      const enemyCav = enemies.find(u => u.kind === 'batyr') ?? enemies[0]
       const nearestEnemy = (ref: { x: number; z: number } | undefined) => {
         if (!enemies.length) return undefined
         if (!ref) return enemies[0]
@@ -179,27 +183,49 @@ export function startGame(app: HTMLElement, canvas: HTMLCanvasElement, first: Sc
       switch (cue) {
         case 'introSweep': {
           const lead = spear ?? own[0]
-          field.glideTo({ x: lead?.x ?? 0, z: (lead?.z ?? 22) - 4, distance: 46, yaw: 0.28 }, 2.2)
+          field.glideTo({ x: lead?.x ?? 0, z: (lead?.z ?? 20) - 2, distance: 26, yaw: 0.30 }, 1.8)
           break
         }
         case 'overview':
+          field.glideTo({ x: 0, z: 14, distance: 56, yaw: 0 }, 1.2)
+          break
         case 'reset':
-          field.glideTo({ x: 0, z: 8, distance: 78, yaw: 0 }, 1.3)
+          field.glideTo({ x: 0, z: 10, distance: 76, yaw: 0 }, 1.1)
           break
         case 'archer':
-          if (archer) field.glideTo({ x: archer.x, z: archer.z, distance: 38, yaw: -0.18 }, 1.3)
+          if (archer) field.glideTo({ x: archer.x, z: archer.z - 4, distance: 28, yaw: -0.22 }, 1.1)
           else field.glideTo({ x: 0, z: 22, distance: 48, yaw: 0 }, 1.1)
           break
+        case 'archerAim': {
+          const target = nearestEnemy(archer)
+          if (archer && target) {
+            const dist = Math.hypot(target.x - archer.x, target.z - archer.z)
+            field.glideTo({
+              x: (archer.x + target.x) * 0.5,
+              z: (archer.z + target.z) * 0.5,
+              distance: Math.max(54, Math.min(82, dist * 1.15)),
+              yaw: 0,
+            }, 1.0)
+          } else if (archer) {
+            field.glideTo({ x: archer.x, z: archer.z - 22, distance: 56, yaw: 0 }, 1.0)
+          } else {
+            field.glideTo({ x: 0, z: 8, distance: 56, yaw: 0 }, 1.0)
+          }
+          break
+        }
         case 'enemyHit': {
           const target = nearestEnemy(archer)
-          if (target) field.glideTo({ x: target.x, z: target.z, distance: 42, yaw: 0.14 }, 1.0)
+          if (target) field.glideTo({ x: target.x, z: target.z + 6, distance: 32, yaw: 0.14 }, 0.9)
           break
         }
         case 'cavalryThreat':
-          if (enemyCav) field.glideTo({ x: enemyCav.x, z: enemyCav.z, distance: 46, yaw: 0.22 }, 1.2)
+          field.glideTo({ x: spear?.x ?? 0, z: (spear?.z ?? 20) - 14, distance: 46, yaw: 0.16 }, 1.1)
           break
         case 'spear':
-          if (spear) field.glideTo({ x: spear.x, z: spear.z, distance: 40, yaw: -0.12 }, 1.1)
+          field.glideTo({ x: (archer?.x ?? spear?.x ?? 0), z: (archer?.z ?? spear?.z ?? 20) - 14, distance: 48, yaw: -0.10 }, 1.0)
+          break
+        case 'ability':
+          field.glideTo({ x: 0, z: 18, distance: 40, yaw: 0.12 }, 1.0)
           break
       }
     },
@@ -349,6 +375,10 @@ export function startGame(app: HTMLElement, canvas: HTMLCanvasElement, first: Sc
     if (ids.join() === picked) return
     picked = ids.join()
     hud.syncSelection()
+    if (screens.tutorial?.active && ids.length === 1) {
+      const sq = battle.squads().find(u => u.id === ids[0] && u.side === 'khanate' && u.mode !== 'dead')
+      if (sq) screens.tutorial.notifySelect([sq.kind], 'world')
+    }
   }
 
   loop(elapsed => {
@@ -370,7 +400,8 @@ export function startGame(app: HTMLElement, canvas: HTMLCanvasElement, first: Sc
       prevCamX = world.view.x
       prevCamZ = world.view.z
       prevCamYaw = world.view.yaw
-      if (!screens.freezeCombat) screens.battle?.update(dt)
+      const battleScale = screens.tutorialTimeScale
+      if (battleScale > 0) screens.battle?.update(dt * battleScale)
       arrange()
       if (flow.phase === 'play' && FIGHTS.includes(flow.scene)) {
         const bKey = `${flow.scene}:${flow.progress.retries}`

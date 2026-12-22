@@ -17,7 +17,7 @@ import { createMenu } from './menu';
 import { decoratePanel } from './ornament';
 import { createProclamation } from './proclamation';
 import type { Steppe } from './steppe';
-import { createTutorial, type TutorialCameraCue, type TutorialToScreen, type TutorialView } from './tutorial';
+import { createTutorial, type TutorialCameraCue, type TutorialStage, type TutorialToScreen, type TutorialView } from './tutorial';
 
 /** Сцены с боем — в них панель боя. 2.1 (ставка) и 2.3 (провозглашение) — свои экраны. */
 const BATTLE_SCENES: readonly SceneId[] = ['1.1', '1.2', '2.2', '2.4'];
@@ -64,6 +64,7 @@ export interface ScreensDeps {
   onCameraGlide?(cue: TutorialCameraCue): void;
   onTutorialSpeak?(stage: string): void;
   startWithTutorial?(scene: SceneId, progress: Progress): boolean;
+  tutorialInitialStage?: TutorialStage;
   onTutorialComplete?(): void;
 }
 
@@ -94,6 +95,11 @@ export class Screens implements FlowView {
   /** true — во время этапов 1–2 обучения бой стоит, но 3D-мир и камера живые. */
   get freezeCombat(): boolean {
     return Boolean(this.tutorial?.active && this.tutorialFreezeCombat);
+  }
+
+  /** Скорость течения боя во время обучения (0 — стоп, 0.22 — слоу-мо, 1 — нормально). */
+  get tutorialTimeScale(): number {
+    return this.tutorial?.active ? this.tutorial.battleTimeScale : 1;
   }
   private introSkip: (() => void) | null = null;
   private introDestroy: (() => void) | null = null;
@@ -269,11 +275,21 @@ export class Screens implements FlowView {
       let tutorial: TutorialView | null = null;
       if (scene === '1.1' && this.deps.startWithTutorial?.(scene, progress)) {
         tutorial = createTutorial({
+          initialStage: this.deps.tutorialInitialStage,
           onMaskChange: (mask) => this.hud?.applyTutorialMask(mask),
           onBattlePauseHint: (p) => { this.tutorialFreezeCombat = p; },
           onCameraFocus: (kind) => this.deps.onFocusCamera?.(kind),
           onCameraGlide: (cue) => this.deps.onCameraGlide?.(cue),
-          onSpeak: (stage) => this.deps.onTutorialSpeak?.(stage),
+          onSpeak: (stage) => {
+            if (stage === 'ability' && this.hud?.paused) {
+              battle.setPaused(false);
+              this.hud.setPaused(false);
+              sfx.setPaused(false);
+              music.setPaused(false);
+              voices.setPaused(false);
+            }
+            this.deps.onTutorialSpeak?.(stage);
+          },
           onUranFlash: () => this.hud?.flashUran(),
           toScreen: this.deps.toScreen3D ?? ((x, _y, z) => this.deps.toScreen(x, z)),
           getSquads: () =>

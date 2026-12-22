@@ -710,8 +710,692 @@
   .tut-pip,
   .tut-check,
   .tut-btn-primary,
-  .tut-btn-skip {
+  .tut-btn-skip,
+  .tut-big-key,
+  .tut-big-ring,
+  .tut-big-mouse-art,
+  .tut-mouse-rmb-fill,
+  .tut-mouse-rmb-arc,
+  .tut-mouse-wheel,
+  .tut-wheel-arrow,
+  .tut-arrow-key,
+  .tut-big-ability,
+  .tut-big-ability-arrow,
+  .tut-big-success,
+  .tut-cinema-sub.enter {
     animation: none !important;
     transition: none !important;
+  }
+}
+
+/* ===== Fullscreen Close-Up Cinema UI (all 7 stages) ===== */
+.tut-cinema-vignette {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 74% 68% at 50% 48%,
+    rgba(0, 0, 0, 0) 42%,
+    rgba(6, 9, 14, 0.42) 82%,
+    rgba(4, 6, 10, 0.68) 100%
+  );
+  z-index: 5;
+}
+
+.tut-cinema-top {
+  position: fixed;
+  top: 66px;
+  right: 18px;
+  z-index: 8;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 5px 4px 12px;
+  border-radius: 999px;
+  background: rgba(10, 14, 20, 0.72);
+  border: 1px solid rgba(235, 220, 188, 0.24);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  pointer-events: auto;
+}
+
+.tut-cinema-step {
+  font-family: var(--sans, system-ui, sans-serif);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: rgba(240, 205, 118, 0.96);
+}
+
+.tut-cinema-pips {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  width: 48px;
+}
+
+.tut-cinema-pips .tut-pip {
+  height: 3px;
+}
+
+.tut-cinema-skip,
+.tut-cinema-next {
+  border-radius: 999px;
+  padding: 4px 12px;
+}
+
+.tut-cinema-next {
+  font-size: 11px;
+  padding: 4px 11px;
+  border-color: rgba(244, 200, 100, 0.55);
+  color: #ffeab3;
+  background: rgba(120, 88, 28, 0.35);
+}
+
+.tut-big-prompt.is-ability {
+  right: 152px;
+}
+
+.tut-big-key-stage.wide {
+  width: 210px;
+  height: 118px;
+}
+
+.tut-big-key-stage.spacebar {
+  width: 214px;
+  height: 106px;
+}
+
+.tut-big-key.wide {
+  width: 176px;
+  height: 76px;
+  border-radius: 16px;
+}
+
+.tut-big-key.spacebar {
+  width: 174px;
+  height: 62px;
+  border-radius: 14px;
+}
+
+.tut-big-key.is-clickable {
+  padding: 0;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.tut-big-key.is-clickable:hover {
+  filter: brightness(1.1);
+}
+
+.tut-big-key.wide .tut-big-key-cap {
+  font-family: var(--sans, system-ui, sans-serif);
+  font-size: 24px;
+  letter-spacing: 0.08em;
+}
+
+.tut-big-key.spacebar .tut-big-key-cap {
+  font-family: var(--sans, system-ui, sans-serif);
+  font-size: 20px;
+  letter-spacing: 0.14em;
+}
+
+.tut-big-ring.move {
+  inset: 8px;
+  border-radius: 50%;
+  border-color: rgba(140, 212, 108, 0.88);
+  box-shadow: 0 0 26px rgba(112, 190, 84, 0.55);
+}
+
+.tut-big-ring.lmb,
+.tut-big-ring.scroll {
+  inset: 8px;
+  border-radius: 50%;
+  border-color: rgba(255, 214, 112, 0.88);
+  box-shadow: 0 0 26px rgba(242, 188, 76, 0.55);
+}
+
+.tut-big-ring.arrows {
+  inset: 2px -8px;
+  border-radius: 28px;
+}
+
+.tut-big-ring.ability {
+  inset: 10px;
+  border-radius: 50%;
+  border-color: rgba(255, 218, 120, 0.92);
+  box-shadow: 0 0 28px rgba(244, 192, 82, 0.6);
+}
+
+/* ===== Arrow Key Cluster (Stage 2) ===== */
+.tut-big-arrows {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 176px;
+  height: 122px;
+}
+
+.tut-arrow-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.tut-arrow-key {
+  width: 48px;
+  height: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 11px;
+  background: linear-gradient(180deg, #27303d 0%, #141a23 70%, #0e131b 100%);
+  border: 2px solid rgba(244, 200, 100, 0.72);
+  box-shadow: 0 6px 0 #74541b, 0 10px 20px rgba(0, 0, 0, 0.55);
+  font-size: 22px;
+  font-weight: 900;
+  color: #fff3cf;
+  animation: tutArrowStep 1.8s ease-in-out infinite;
+}
+
+.tut-arrow-key.dir-up { animation-delay: 0s; }
+.tut-arrow-key.dir-right { animation-delay: 0.45s; }
+.tut-arrow-key.dir-down { animation-delay: 0.9s; }
+.tut-arrow-key.dir-left { animation-delay: 1.35s; }
+
+/* ===== Scroll Wheel & Ability Medallion ===== */
+.tut-mouse-wheel {
+  animation: tutWheelScroll 1.25s ease-in-out infinite;
+}
+
+.tut-wheel-arrow {
+  animation: tutWheelChev 1.25s ease-in-out infinite;
+}
+
+.tut-wheel-arrow.down {
+  animation-delay: 0.62s;
+}
+
+.tut-big-ability-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tut-big-ability-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 140px;
+  height: 140px;
+}
+
+.tut-big-ability {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 3px solid #f7d06b;
+  box-shadow:
+    0 12px 30px rgba(0, 0, 0, 0.68),
+    0 0 32px rgba(244, 198, 86, 0.65);
+  animation: tutBigMouseBob 1.3s ease-in-out infinite;
+}
+
+.tut-big-ability img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.tut-big-ability-arrow {
+  font-size: 38px;
+  font-weight: 900;
+  color: #ffd875;
+  text-shadow: 0 4px 14px rgba(0, 0, 0, 0.7), 0 0 18px rgba(255, 210, 96, 0.8);
+  animation: tutAbilityArrow 0.9s ease-in-out infinite;
+}
+
+.tut-big-pill.move {
+  background: linear-gradient(135deg, #d7f5ab 0%, #73bc56 100%);
+  color: #0e1c0a;
+  box-shadow:
+    0 6px 18px rgba(0, 0, 0, 0.55),
+    0 0 22px rgba(120, 198, 86, 0.6);
+}
+
+.tut-big-subhint {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(10, 14, 20, 0.78);
+  border: 1px solid rgba(240, 224, 186, 0.28);
+  color: rgba(248, 236, 206, 0.92);
+  font-family: var(--sans, system-ui, sans-serif);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.tut-big-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tut-big-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgba(240, 224, 186, 0.24);
+  border: 1px solid rgba(240, 224, 186, 0.45);
+}
+
+.tut-big-dot.active {
+  background: #f4c864;
+  border-color: #fff2c4;
+  box-shadow: 0 0 10px rgba(244, 200, 100, 0.8);
+}
+
+.tut-big-dot.done {
+  background: #87bc5c;
+  border-color: #c8f0a4;
+}
+
+/* ===== Standalone BIG Animated Keycap / Mouse Prompt ===== */
+.tut-big-prompt {
+  position: fixed;
+  right: clamp(28px, 6vw, 84px);
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  pointer-events: none;
+  user-select: none;
+  animation: tutCinemaPop 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tut-big-key-stage,
+.tut-big-mouse {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 140px;
+  height: 140px;
+}
+
+.tut-big-ring {
+  position: absolute;
+  inset: 14px;
+  border-radius: 26px;
+  border: 2.5px solid rgba(255, 214, 112, 0.85);
+  box-shadow: 0 0 22px rgba(242, 188, 76, 0.55);
+  animation: tutBigRipple 1.5s ease-out infinite;
+  pointer-events: none;
+}
+
+.tut-big-ring.ring-2 {
+  animation-delay: 0.75s;
+}
+
+.tut-big-ring.rmb {
+  inset: 8px;
+  border-radius: 50%;
+  border-color: rgba(255, 128, 86, 0.88);
+  box-shadow: 0 0 26px rgba(235, 92, 58, 0.55);
+}
+
+.tut-big-key {
+  position: relative;
+  width: 92px;
+  height: 92px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 20px;
+  background: linear-gradient(180deg, #27303d 0%, #141a23 68%, #0e131b 100%);
+  border: 2.5px solid #f4c864;
+  box-shadow:
+    0 12px 0 #8a6420,
+    0 16px 34px rgba(0, 0, 0, 0.68),
+    0 0 28px rgba(244, 200, 100, 0.5),
+    inset 0 2px 0 rgba(255, 245, 214, 0.35),
+    inset 0 -4px 10px rgba(0, 0, 0, 0.45);
+  animation: tutBigKeyPress 1.5s cubic-bezier(0.35, 0, 0.25, 1) infinite;
+}
+
+.tut-big-key-cap {
+  font-family: var(--serif, Georgia, serif);
+  font-size: 52px;
+  font-weight: 800;
+  line-height: 1;
+  color: #fff3cf;
+  text-shadow:
+    0 2px 0 rgba(0, 0, 0, 0.75),
+    0 0 18px rgba(255, 212, 102, 0.75);
+}
+
+.tut-big-mouse-art {
+  position: relative;
+  width: 92px;
+  height: 132px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  filter: drop-shadow(0 12px 28px rgba(0, 0, 0, 0.72));
+  animation: tutBigMouseBob 1.25s ease-in-out infinite;
+}
+
+.tut-mouse-rmb-fill {
+  animation: tutRmbPulse 1.25s ease-in-out infinite;
+  transform-origin: 60px 35px;
+}
+
+.tut-mouse-rmb-arc {
+  animation: tutRmbArc 1.25s ease-out infinite;
+}
+
+.tut-mouse-rmb-arc.delay {
+  animation-delay: 0.18s;
+}
+
+.tut-big-pill {
+  padding: 5px 16px;
+  border-radius: 999px;
+  background: rgba(244, 200, 100, 0.96);
+  color: #16120b;
+  font-family: var(--sans, system-ui, sans-serif);
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  box-shadow:
+    0 6px 18px rgba(0, 0, 0, 0.55),
+    0 0 18px rgba(244, 200, 100, 0.55);
+}
+
+.tut-big-pill.rmb {
+  background: linear-gradient(135deg, #ffd176 0%, #ef6c48 100%);
+  color: #1a0d08;
+  box-shadow:
+    0 6px 18px rgba(0, 0, 0, 0.55),
+    0 0 22px rgba(239, 108, 72, 0.65);
+}
+
+.tut-big-success {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 24px;
+  border-radius: 999px;
+  background: rgba(18, 32, 22, 0.92);
+  border: 2px solid #96c96c;
+  box-shadow:
+    0 12px 30px rgba(0, 0, 0, 0.6),
+    0 0 28px rgba(150, 201, 108, 0.5);
+  animation: tutCinemaPop 0.25s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tut-big-check {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #87bc5c;
+  color: #0e1911;
+  font-size: 20px;
+  font-weight: 900;
+}
+
+.tut-big-success-text {
+  font-family: var(--serif, Georgia, serif);
+  font-size: 20px;
+  font-weight: 700;
+  color: #eef9e4;
+  letter-spacing: 0.02em;
+}
+
+/* ===== Ultra-Minimal Top Subtitle Stack ===== */
+.tut-cinema-sub-stack {
+  position: fixed;
+  left: 50%;
+  top: 84px;
+  transform: translateX(-50%);
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.tut-cinema-sub {
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  padding: 6px 18px 6px 7px;
+  border-radius: 999px;
+  background: rgba(10, 14, 20, 0.84);
+  border: 1px solid rgba(244, 200, 100, 0.38);
+  box-shadow:
+    0 10px 28px rgba(0, 0, 0, 0.58),
+    inset 0 1px 0 rgba(255, 248, 230, 0.08);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  white-space: nowrap;
+}
+
+.tut-cinema-sub.is-freedom {
+  border-color: rgba(138, 179, 105, 0.58);
+  padding-right: 8px;
+  pointer-events: auto;
+}
+
+.tut-cinema-done-btn {
+  padding: 6px 14px;
+  border-radius: 999px;
+  pointer-events: auto;
+}
+
+.tut-cinema-freedom-track {
+  width: min(260px, 60vw);
+  height: 4px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.tut-cinema-rps {
+  padding: 5px 12px;
+  border-radius: 10px;
+  background: rgba(10, 14, 20, 0.8);
+  border: 1px solid rgba(244, 200, 100, 0.28);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.tut-cinema-rps .tut-rps {
+  gap: 3px;
+  padding: 0;
+  background: transparent;
+  border: none;
+}
+
+.tut-cinema-sub.enter {
+  animation: tutIn 0.22s ease-out both;
+}
+
+.tut-cinema-avatar {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 2px solid rgba(244, 200, 100, 0.72);
+  background: #141a22;
+}
+
+.tut-cinema-avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+}
+
+.tut-cinema-caption {
+  font-family: var(--serif, Georgia, serif);
+  font-size: 18px;
+  font-weight: 700;
+  color: #fff6e0;
+  letter-spacing: 0.02em;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
+}
+
+@keyframes tutCinemaPop {
+  from {
+    opacity: 0;
+    transform: translateY(-50%) scale(0.84) translateX(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(-50%) scale(1) translateX(0);
+  }
+}
+
+@keyframes tutBigKeyPress {
+  0%, 100% {
+    transform: translateY(0);
+    box-shadow:
+      0 12px 0 #8a6420,
+      0 16px 34px rgba(0, 0, 0, 0.68),
+      0 0 28px rgba(244, 200, 100, 0.5),
+      inset 0 2px 0 rgba(255, 245, 214, 0.35),
+      inset 0 -4px 10px rgba(0, 0, 0, 0.45);
+  }
+  38%, 52% {
+    transform: translateY(9px);
+    box-shadow:
+      0 3px 0 #6e4e16,
+      0 6px 18px rgba(0, 0, 0, 0.72),
+      0 0 40px rgba(255, 218, 112, 0.85),
+      inset 0 2px 0 rgba(255, 248, 224, 0.5),
+      inset 0 -2px 6px rgba(0, 0, 0, 0.5);
+  }
+}
+
+@keyframes tutBigRipple {
+  0% {
+    transform: scale(0.82);
+    opacity: 0.92;
+  }
+  100% {
+    transform: scale(1.48);
+    opacity: 0;
+  }
+}
+
+@keyframes tutBigMouseBob {
+  0%, 100% {
+    transform: translateY(0) scale(1);
+  }
+  42%, 56% {
+    transform: translateY(4px) scale(0.96);
+  }
+}
+
+@keyframes tutRmbPulse {
+  0%, 100% {
+    opacity: 0.48;
+  }
+  40%, 58% {
+    opacity: 1;
+  }
+}
+
+@keyframes tutRmbArc {
+  0% {
+    opacity: 0;
+    transform: scale(0.88);
+  }
+  35% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.16);
+  }
+}
+
+@keyframes tutArrowStep {
+  0%, 30%, 100% {
+    transform: translateY(0);
+    border-color: rgba(244, 200, 100, 0.5);
+    box-shadow: 0 6px 0 #74541b, 0 10px 20px rgba(0, 0, 0, 0.55);
+  }
+  12%, 22% {
+    transform: translateY(5px);
+    border-color: #fff0b8;
+    box-shadow: 0 1px 0 #5e4414, 0 0 22px rgba(255, 214, 102, 0.9);
+    background: linear-gradient(180deg, #5a4319 0%, #2a200e 100%);
+  }
+}
+
+@keyframes tutWheelScroll {
+  0%, 100% {
+    transform: translateY(-4px);
+  }
+  50% {
+    transform: translateY(6px);
+  }
+}
+
+@keyframes tutWheelChev {
+  0%, 100% {
+    opacity: 0.3;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes tutAbilityArrow {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(10px);
+  }
+}
+
+@media (max-width: 720px) {
+  .tut-big-prompt {
+    right: 16px;
+    top: 46%;
+  }
+
+  .tut-big-prompt.is-ability {
+    right: 118px;
+  }
+
+  .tut-cinema-sub-stack {
+    top: 76px;
+  }
+
+  .tut-cinema-caption {
+    font-size: 15px;
   }
 }

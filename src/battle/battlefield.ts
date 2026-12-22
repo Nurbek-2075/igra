@@ -59,6 +59,7 @@ export function createField(root: HTMLElement, canvas: HTMLCanvasElement, battle
   battle.setVisibility((x, z) => world.toScreen(x, z).visible)
 
   let controls: ReturnType<typeof bindControls> | null = null
+  let pendingGlide: { target: Partial<CameraView>; durationSec: number } | null = null
   let activeScene: SceneId = '1.1'
   const startView = (scene: SceneId) => {
     const start = START_VIEW[scene]
@@ -88,13 +89,14 @@ export function createField(root: HTMLElement, canvas: HTMLCanvasElement, battle
   let unsubPause: (() => void) | null = null
   let hintUntil = 0
 
-  function end() {
+  function end(keepPendingGlide = false) {
     unsubPause?.()
     unsubPause = null
     pauseHint.hidden = true
     hintUntil = 0
     controls?.dispose()
     controls = null
+    if (!keepPendingGlide) pendingGlide = null
     for (const ring of [...rings, marker, rally]) ring.hide()
     banner.visible = false
     panel.hidden = caravanPanel.hidden = true
@@ -104,7 +106,7 @@ export function createField(root: HTMLElement, canvas: HTMLCanvasElement, battle
   return {
     /** Бой начался или начался заново. Вызывать после battle.start. */
     begin(scene: SceneId) {
-      end()
+      end(true)
       activeScene = scene
       controls = bindControls(canvas, battle, world, {
         start: startView(scene),
@@ -117,6 +119,10 @@ export function createField(root: HTMLElement, canvas: HTMLCanvasElement, battle
       for (const tell of panels) tell({ type: 'sceneStart', scene })
       // Приказ отходить появится через 90 секунд.
       panel.hidden = true
+      if (pendingGlide) {
+        controls.glideTo(pendingGlide.target, pendingGlide.durationSec)
+        pendingGlide = null
+      }
     },
     /** Игрок ушёл с поля: приказы больше не принимаются. */
     end,
@@ -125,7 +131,10 @@ export function createField(root: HTMLElement, canvas: HTMLCanvasElement, battle
     zoomOut: () => controls?.zoomOut(),
     resetView: () => controls?.reset(startView(activeScene)),
     focus: (x: number, z: number) => controls?.focus(x, z),
-    glideTo: (target: Partial<CameraView>, durationSec = 1.4) => controls?.glideTo(target, durationSec),
+    glideTo: (target: Partial<CameraView>, durationSec = 1.4) => {
+      if (controls) controls.glideTo(target, durationSec)
+      else pendingGlide = { target, durationSec }
+    },
     get isGliding() { return controls?.isGliding ?? false },
     /** Текущая метка приказа (для озвучки движения и атаки). */
     mark: () => controls?.mark() ?? null,

@@ -439,7 +439,7 @@ describe('Hud tutorial mask & flashUran', () => {
     expect(pauseBtn.classList.contains('tut-dim')).toBe(false);
     expect(topEl.classList.contains('tut-dim')).toBe(false);
     expect(topEl.classList.contains('tut-hidden')).toBe(false);
-    expect(pauseBtn.getAttribute('data-tut-ptr')).toBe('▲ БОС ОРЫН');
+    expect(pauseBtn.getAttribute('data-tut-ptr')).toBe('◄ БОС ОРЫН');
 
     expect(cards[0].classList.contains('tut-dim')).toBe(true);
     expect(cards[0].classList.contains('tut-focus')).toBe(false);
@@ -483,7 +483,7 @@ describe('Hud tutorial mask & flashUran', () => {
       expect(cmd.classList.contains('tut-focus')).toBe(false);
       expect(cmd.getAttribute('data-tut-ptr')).toBeNull();
     }
-    expect(pauseBtn.getAttribute('data-tut-ptr')).toBe('▲ ПРОБЕЛ');
+    expect(pauseBtn.getAttribute('data-tut-ptr')).toBe('◄ ПРОБЕЛ');
     expect(abilities[0].getAttribute('data-tut-ptr')).toBe('► УРАН');
   });
 

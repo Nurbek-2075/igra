@@ -31,7 +31,7 @@ const TUT_PTR = {
   camera: '▼ + / − / ⟲',
   allBtn: '▼ A',
   commander: { kk: '▼ ҚАНАТ', ru: '▼ КРЫЛО' },
-  pause: { kk: '▲ БОС ОРЫН', ru: '▲ ПРОБЕЛ' },
+  pause: { kk: '◄ БОС ОРЫН', ru: '◄ ПРОБЕЛ' },
   ability: {
     uran: { kk: '► ҰРАН', ru: '► УРАН' },
     feint: { kk: '► ЖАЛҒАН ШЕГІНІС', ru: '► ЛОЖНЫЙ ОТХОД' },
@@ -469,8 +469,8 @@ export class Hud {
 
   setPaused(paused: boolean): void {
     this.battle.setPaused(paused);
-    this.onPause?.(paused);
     this.syncPauseView(paused);
+    this.onPause?.(paused);
   }
 
   select(ids: number[], add = false, source: 'card' | 'all' | 'world' = 'card'): void {
