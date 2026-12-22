@@ -23,17 +23,16 @@ export function onGameEvent(listener: (event: GameEvent) => void) {
 }
 
 async function boot() {
-  let draw: (() => void) | undefined
-  if (import.meta.env.DEV) {
-    const { mountPreview } = await import('./battle/preview')
-    draw = mountPreview(app, battle, onGameEvent)
-  }
+  const { mountPreview } = await import('./battle/preview')
+  const draw = mountPreview(app, battle, onGameEvent)
   battle.start(scene, progress)
+  draw(0)
   let last = performance.now()
   function frame(now: number) {
-    battle.update((now - last) / 1000)
+    const dt = Math.max(0, (now - last) / 1000)
+    battle.update(dt)
     last = now
-    draw?.()
+    draw(dt)
     requestAnimationFrame(frame)
   }
   document.addEventListener('visibilitychange', () => { last = performance.now() })

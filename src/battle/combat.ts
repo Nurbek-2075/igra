@@ -33,7 +33,7 @@ export function createCombat() {
   const hits = new Map<number, Incoming>()
   let tick = 0
 
-  return function step(units: readonly SquadState[]) {
+  return function step(units: readonly SquadState[], attacks: ReadonlyMap<number, number>) {
     hits.clear()
     for (const u of units) {
       if (u.mode !== 'flee') continue
@@ -46,13 +46,15 @@ export function createCombat() {
     for (const u of units) {
       if (u.mode === 'dead' || u.mode === 'flee' || u.mode === 'move') continue
       let target: SquadState | undefined
-      if (tick >= (nextSearch.get(u.id) ?? 0)) {
+      if (attacks.has(u.id)) {
+        target = units.find(v => v.id === attacks.get(u.id))
+      } else if (tick >= (nextSearch.get(u.id) ?? 0)) {
         target = nearest(u, units)
         nextSearch.set(u.id, tick + TARGET_INTERVAL)
       } else if (u.targetId !== null) {
         target = units.find(v => v.id === u.targetId)
       }
-      if (!target || target.mode === 'dead' || distance(u, target) > stats[u.kind].range) {
+      if (!target || target.mode === 'dead' || distance(u, target) > stats[u.kind].range + 1e-9) {
         u.targetId = null
         u.mode = 'idle'
         continue

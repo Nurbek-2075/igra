@@ -1,13 +1,16 @@
 import type { BattleApi, GameEvent, SceneId, SquadState } from '../core/types'
-import { stats, TICKS_PER_SECOND } from './balance'
+import { MAP_HALF_SIZE, stats, TICKS_PER_SECOND } from './balance'
 import { openingSquads } from './scenes'
 import { createCombat } from './combat'
 
 interface Point { x: number; z: number }
 
 // Дополнительные команды нужны только управлению и стенду Б1.
-interface BattleController extends BattleApi {
-  moveTo(point: Point): void
+export interface BattleController extends BattleApi {
+  moveTo(point: Point): boolean
+  attack(id: number): boolean
+  isSelected(id: number): boolean
+  isPaused(): boolean
   finish(result: 'victory' | 'defeat'): void
 }
 
@@ -16,32 +19,47 @@ export function createBattle(emit: (event: GameEvent) => void): BattleController
   let units: SquadState[] = []
   let selected = new Set<number>()
   const orders = new Map<number, Point>()
+  const attacks = new Map<number, number>()
   let paused = false
   let ticks = 0
   let combat = createCombat()
 
   function step() {
     for (const unit of units) {
-      const goal = orders.get(unit.id)
-      if (!goal || unit.mode !== 'move') continue
+      const target = attacks.get(unit.id)
+      const goal = target === undefined ? orders.get(unit.id) :
+        units.find(u => u.id === target && u.mode !== 'dead')
+      if (!goal) {
+        if (attacks.delete(unit.id)) {
+          unit.mode = 'idle'
+          unit.targetId = null
+        }
+        continue
+      }
       const dx = goal.x - unit.x
       const dz = goal.z - unit.z
       const distance = Math.hypot(dx, dz)
-      const travel = stats[unit.kind].speed / TICKS_PER_SECOND
+      const range = target === undefined ? 0 : stats[unit.kind].range
+      const travel = Math.min(stats[unit.kind].speed / TICKS_PER_SECOND, Math.max(0, distance - range))
       if (distance > 0) unit.facing = Math.atan2(dx, dz)
-      if (distance <= travel + 1e-9) {
+      if (target !== undefined && distance <= range + 1e-9) {
+        unit.mode = 'fight'
+      } else if (target === undefined && distance <= travel + 1e-9) {
         unit.x = goal.x
         unit.z = goal.z
         unit.mode = 'idle'
         orders.delete(unit.id)
       } else {
+        unit.mode = 'move'
         unit.x += travel * dx / distance
         unit.z += travel * dz / distance
       }
     }
-    combat(units)
+    combat(units, attacks)
     for (const unit of units) {
       if (unit.mode !== 'move') orders.delete(unit.id)
+      if (unit.mode === 'dead' || unit.mode === 'flee') attacks.delete(unit.id)
+      if (unit.mode === 'dead') selected.delete(unit.id)
     }
   }
 
@@ -52,6 +70,7 @@ export function createBattle(emit: (event: GameEvent) => void): BattleController
       combat = createCombat()
       selected.clear()
       orders.clear()
+      attacks.clear()
       paused = false
       ticks = 0
       emit({ type: 'sceneStart', scene })
@@ -59,17 +78,37 @@ export function createBattle(emit: (event: GameEvent) => void): BattleController
     squads: () => units,
     carts: () => [],
     select(ids) {
-      selected = new Set(ids)
+      selected = new Set(units.filter(u => u.side === 'khanate' && u.mode !== 'dead' && ids.includes(u.id)).map(u => u.id))
+    },
+    isSelected: id => selected.has(id),
+    isPaused: () => paused,
+    attack(id) {
+      if (!active || paused || !units.some(u => u.id === id && u.side === 'enemy' && u.mode !== 'dead')) return false
+      let accepted = false
+      for (const u of units) {
+        if (!selected.has(u.id) || u.mode === 'dead' || u.mode === 'flee') continue
+        orders.delete(u.id)
+        attacks.set(u.id, id)
+        u.targetId = id
+        u.mode = 'move'
+        accepted = true
+      }
+      return accepted
     },
     moveTo({ x, z }) {
-      if (!active || paused || !Number.isFinite(x) || !Number.isFinite(z)) return
+      if (!active || paused || !Number.isFinite(x) || !Number.isFinite(z) ||
+        Math.max(Math.abs(x), Math.abs(z)) > MAP_HALF_SIZE) return false
+      let accepted = false
       for (const unit of units) {
         if (unit.side !== 'khanate' || !selected.has(unit.id)) continue
         if (unit.mode === 'dead' || unit.mode === 'flee') continue
         unit.targetId = null
+        attacks.delete(unit.id)
         orders.set(unit.id, { x, z })
         unit.mode = 'move'
+        accepted = true
       }
+      return accepted
     },
     // Приёмы появятся в Б8.
     useAbility: () => false,

@@ -1,82 +1,126 @@
-import type { GameEvent } from '../core/types'
-import type { createBattle } from './battle'
+import type { CameraView, GameEvent, WorldApi } from '../core/types'
+import type { BattleController } from './battle'
+import { bindControls } from './orders'
+import { MAP_HALF_SIZE } from './balance'
 
-// Временный стенд без зависимостей от мира и сюжетного интерфейса.
-export function mountPreview(
-  root: HTMLElement,
-  battle: ReturnType<typeof createBattle>,
-  subscribe: (listener: (event: GameEvent) => void) => void,
-) {
+// Временное поле до подключения М1. Прямое и обратное преобразования используют одну камеру.
+export function mountPreview(root: HTMLElement, battle: BattleController,
+  subscribe: (listener: (event: GameEvent) => void) => void) {
   root.innerHTML = `
     <style>
       body{margin:0;background:#101c23;color:#f3e8cf;font:16px system-ui}
-      #app{width:min(90vw,110vh,1040px);margin:6vh auto}
+      #app{width:min(94vw,149vh,1440px);margin:3vh auto;user-select:none}
       header,footer{display:flex;justify-content:space-between;align-items:center;gap:1em}
       small,output{color:#efc87f;letter-spacing:.12em}
-      h1{font:normal clamp(24px,4vw,46px) Georgia;margin:.3em 0}
-      section{position:relative;aspect-ratio:1.9;border:1px solid #897a59;margin:20px 0;cursor:crosshair;
-        background:linear-gradient(#d6caa510 1px,transparent 1px),linear-gradient(90deg,#d6caa510 1px,transparent 1px),
-        radial-gradient(ellipse at center,#314847,#182b33);background-size:5% 10%,5% 10%,100% 100%}
-      section div{position:absolute;transform:translate(-50%,-50%);text-align:center;
-        font-weight:600;font-size:clamp(11px,1.4vw,16px);pointer-events:none;white-space:nowrap}
-      b{display:block;width:32px;aspect-ratio:1;line-height:32px;margin:0 auto 5px;
+      h1{font:normal clamp(24px,4vw,42px) Georgia;margin:.2em 0}
+      section{position:relative;height:68vh;border:1px solid #897a59;margin:15px 0;overflow:hidden}
+      canvas{width:100%;height:100%;cursor:crosshair;touch-action:none;display:block}
+      section div{position:absolute;transform:translate(-50%,-18px);text-align:center;
+        font-weight:600;font-size:clamp(11px,1.4vw,15px);pointer-events:none;white-space:nowrap;
+        text-shadow:0 1px 4px #101c23}
+      b{display:block;width:32px;aspect-ratio:1;line-height:32px;margin:0 auto 6px;
         background:#18627b;border:2px solid #8ddef9;border-radius:50%}
       [data-enemy=true] b{background:#833a40;border-color:#eb9c91}
       [aria-pressed=true] b{outline:2px solid #ffd270;outline-offset:3px}
-      [data-enemy=false]{pointer-events:auto;cursor:pointer}
-      footer{font-size:14px;color:#ccd5d4}
+      button{font:inherit;border:1px solid #897a59;background:#162a34;color:#efc87f;padding:7px 14px;cursor:pointer}
+      footer{font-size:14px;color:#ccd5d4;flex-wrap:wrap}
     </style>
-    <header><div><small>1465　 /　 Б2</small><h1>Қазақ хандығы</h1></div><output></output></header>
-    <section></section>
-    <footer><span>Выберите голубой отряд и щёлкните по полю</span><span>V победа　 L поражение　 F5 заново</span></footer>`
+    <header><div><small>1465　 /　 Б3</small><h1>Қазақ хандығы</h1></div><output></output>
+    <button type="button">Пауза</button></header>
+    <section><canvas></canvas></section>
+    <footer><span>1–8 отряд · A все · Пробел пауза</span>
+    <span>Клик по земле — идти · По врагу — атаковать</span>
+    <span>← ↑ ↓ → камера · Q/E поворот · Колесо масштаб</span></footer>`
   const field = root.querySelector('section')!
+  const canvas = root.querySelector('canvas')!
+  const ctx = canvas.getContext('2d')!
   const status = root.querySelector('output')!
+  const pause = root.querySelector('button')!
+  pause.onclick = () => { battle.setPaused(!battle.isPaused()); pause.blur() }
   const labels = { archer: 'Садақшылар', spear: 'Найзагерлер', batyr: 'Батырлар' }
-  let selected = 0
   const modes = { idle: 'Строй', fight: 'Бой', move: 'Марш', flee: 'Бегство', dead: 'Разбит' }
+  let view: CameraView
+  const world: Pick<WorldApi, 'setCamera' | 'pickGround'> = {
+    setCamera(v) { view = { ...v } },
+    pickGround(x, y) {
+      const r = canvas.getBoundingClientRect()
+      const scale = view.distance / r.height
+      const dx = (x - r.left - r.width / 2) * scale
+      const dz = (y - r.top - r.height / 2) * scale
+      const c = Math.cos(view.yaw), s = Math.sin(view.yaw)
+      const p = { x: view.x + dx * c + dz * s, z: view.z + dz * c - dx * s }
+      return Math.max(Math.abs(p.x), Math.abs(p.z)) <= MAP_HALF_SIZE ? p : null
+    },
+  }
+  const controls = bindControls(canvas, battle, world)
+  const markers: HTMLElement[] = []
   subscribe(event => {
     if (!('scene' in event)) return
     const titles = { sceneStart: 'Сцена', victory: 'Победа', defeat: 'Поражение' }
     status.textContent = titles[event.type] + ' · ' + event.scene
     if (event.type !== 'sceneStart') return
-    selected = 0
-    field.replaceChildren(...battle.squads().map(unit => {
+    markers.splice(0).forEach(el => el.remove())
+    for (const unit of battle.squads()) {
       const marker = document.createElement('div')
       marker.dataset.enemy = String(unit.side === 'enemy')
       marker.innerHTML = '<b>' + unit.id + '</b><span></span><br><small></small>'
-      marker.onclick = () => {
-        selected = unit.id
-        battle.select([selected])
-      }
-      return marker
-    }))
+      field.append(marker)
+      markers.push(marker)
+    }
   })
-  let width = 140, depth = 80
-  field.onclick = event => {
-    if (event.target !== field) return
-    battle.moveTo({
-      x: (event.offsetX / field.clientWidth - 0.5) * width,
-      z: (event.offsetY / field.clientHeight - 0.5) * depth,
-    })
-  }
-  window.addEventListener('keydown', event => {
-    if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return
-    if (event.code === 'KeyV') battle.finish('victory')
-    if (event.code === 'KeyL') battle.finish('defeat')
+  if (import.meta.env.DEV) window.addEventListener('keydown', e => {
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
+    if (e.code === 'KeyV') battle.finish('victory')
+    if (e.code === 'KeyL') battle.finish('defeat')
   })
-  return () => {
-    const units = battle.squads()
-    width = Math.max(140, ...units.map(u => Math.abs(u.x) * 2.6))
-    depth = Math.max(80, ...units.map(u => Math.abs(u.z) * 2.6))
-    units.forEach((unit, i) => {
-      const marker = field.children[i] as HTMLElement
-      marker.style.left = (50 + unit.x / width * 100) + '%'
-      marker.style.top = (50 + unit.z / depth * 100) + '%'
-      marker.ariaPressed = String(selected === unit.id)
+
+  return (dt: number) => {
+    controls.update(dt)
+    const w = canvas.clientWidth, h = canvas.clientHeight
+    if (!w || !h) return
+    const pixel = window.devicePixelRatio
+    if (canvas.width !== Math.round(w * pixel)) canvas.width = Math.round(w * pixel)
+    if (canvas.height !== Math.round(h * pixel)) canvas.height = Math.round(h * pixel)
+    ctx.setTransform(pixel, 0, 0, pixel, 0, 0)
+    ctx.clearRect(0, 0, w, h)
+    ctx.translate(w / 2, h / 2)
+    const scale = h / view.distance
+    ctx.scale(scale, scale)
+    ctx.rotate(view.yaw)
+    ctx.translate(-view.x, -view.z)
+    const m = MAP_HALF_SIZE
+    ctx.fillStyle = '#21383c'
+    ctx.fillRect(-m, -m, 2 * m, 2 * m)
+    ctx.strokeStyle = '#d6caa51a'
+    ctx.lineWidth = 1 / scale
+    ctx.beginPath()
+    for (let i = -m; i <= m; i += 10) {
+      ctx.moveTo(i, -m); ctx.lineTo(i, m)
+      ctx.moveTo(-m, i); ctx.lineTo(m, i)
+    }
+    ctx.stroke()
+    const mark = controls.mark()
+    if (mark) {
+      ctx.beginPath()
+      ctx.arc(mark.x, mark.z, 25 / scale, 0, Math.PI * 2)
+      ctx.strokeStyle = mark.attack ? '#ff9879' : '#ffd270'
+      ctx.lineWidth = 3 / scale
+      ctx.stroke()
+    }
+    const matrix = ctx.getTransform()
+    battle.squads().forEach((unit, i) => {
+      const marker = markers[i]
+      const pos = matrix.transformPoint({ x: unit.x, y: unit.z })
+      marker.style.left = pos.x / pixel + 'px'
+      marker.style.top = pos.y / pixel + 'px'
+      marker.ariaPressed = String(battle.isSelected(unit.id))
+      marker.hidden = unit.mode === 'dead'
       const label = labels[unit.kind] + ' · ' + unit.alive
       const detail = modes[unit.mode] + ' · Дух ' + Math.round(unit.morale)
       if (marker.children[1].textContent !== label) marker.children[1].textContent = label
       if (marker.lastElementChild!.textContent !== detail) marker.lastElementChild!.textContent = detail
     })
+    const caption = battle.isPaused() ? 'Продолжить' : 'Пауза'
+    if (pause.textContent !== caption) pause.textContent = caption
   }
 }

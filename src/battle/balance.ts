@@ -10,6 +10,9 @@ export const FLEE_TICKS = 10 * TICKS_PER_SECOND
 export const RALLY_MORALE = 40
 export const TARGET_INTERVAL = TICKS_PER_SECOND
 export const MAP_HALF_SIZE = 200
+export const PICK_RADIUS = 8
+export const CAMERA = { min: 40, max: 320, initial: 100, speed: 0.75, rotation: 1.6, edge: 16, zoom: 0.0018 }
+export const MARK_DURATION = 650
 
 export const stats = {
   archer: { hp: 40, speed: 14, damage: 3, range: 50 },
